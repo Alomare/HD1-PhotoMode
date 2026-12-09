@@ -29,7 +29,7 @@ end
 
 test("the_panel_and_messages_keep_the_rules", function()
 	local n = 0
-	for _, file in ipairs({ "src/panel.lua", "src/session.lua", "src/look.lua", "src/overlay.lua", "src/lights.lua", "main.lua" }) do
+	for _, file in ipairs({ "src/panel.lua", "src/session.lua", "src/look.lua", "src/overlay.lua", "src/lights.lua", "src/backdrop.lua", "main.lua" }) do
 		for _, s in ipairs(shown(file)) do
 			check(s, file)
 			n = n + 1

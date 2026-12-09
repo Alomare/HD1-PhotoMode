@@ -6,6 +6,7 @@ local camera = obsidian.module("src/camera")
 local look = obsidian.module("src/look")
 local lights = obsidian.module("src/lights")
 local sky = obsidian.module("src/sky")
+local backdrop = obsidian.module("src/backdrop")
 local overlay = obsidian.module("src/overlay")
 local session = obsidian.module("src/session")
 local icons = obsidian.module("src/icons")
@@ -223,9 +224,15 @@ local function light_tab(page)
 	page:slider("Shadow fill", looked("fill", { min = 0, max = 3, step = 0.05, format = "%.2f", help = "Light that reaches the shaded areas." }))
 	page:header("Sky")
 	local sky_off = "Turn on Fix skies in Photo Mode's options in Obsidian, then restart the game."
+	local function backdrop_ok()
+		local ok, why = session.supports("backdrop")
+		if not ok then return false, why end
+		return backdrop.available(), sky_off
+	end
 	local function sky_ok()
 		local ok, why = session.supports("sky")
 		if not ok then return false, why end
+		if session.backdrop then return false, "Off while the solid backdrop shows." end
 		return sky.available(), sky_off
 	end
 	page:choice("Sky", { choices = { { id = "off", label = "Off" }, { id = "auto", label = "Matches the time" }, { id = "day", label = "Day" },
@@ -235,6 +242,13 @@ local function light_tab(page)
 	page:slider("Sky brightness", { min = 0, max = 4, step = 0.1, format = "%.1f", get = function() return session.sky_brightness end,
 		set = function(v) session.sky_brightness = v sky.set_brightness(v) end, default = session.SKY_BRIGHTNESS, enabled = sky_ok,
 		help = "Brightness of the sky." })
+	page:header("Backdrop")
+	page:toggle("Solid backdrop", { get = function() return session.backdrop == true end, set = function(v) session.backdrop = v page:refresh() end,
+		default = false, enabled = backdrop_ok,
+		help = "Hides the level and other Helldivers behind one flat color, for cutting out pictures. Fog, bloom, vignette, depth of field, color grading, the color overlay and grain stay off while it shows." })
+	page:choice("Backdrop color", { choices = choices(backdrop.COLORS), get = function() return session.backdrop_color end,
+		set = function(v) session.backdrop_color = v end, default = backdrop.DEFAULT, enabled = backdrop_ok,
+		help = "Color behind the Helldiver. Green, blue, magenta, white and black are pure colors. Grey turns lighter or darker with the planet." })
 	page:header("Lights")
 	page:action("Add light", function()
 		local p = session.pose
@@ -264,6 +278,7 @@ local function reset_light()
 	for _, k in ipairs({ "time", "sun", "sun_az", "sun_height", "sun_color", "sun_power", "fill" }) do look.clear(k) end
 	session.sky, session.sky_brightness = session.default_sky(), session.SKY_BRIGHTNESS
 	sky.set_brightness(session.SKY_BRIGHTNESS)
+	session.backdrop, session.backdrop_color = false, backdrop.DEFAULT
 	return "Light reset. Placed lights stay."
 end
 

@@ -6,6 +6,7 @@ local camera = obsidian.module("src/camera")
 local look = obsidian.module("src/look")
 local lights = obsidian.module("src/lights")
 local sky = obsidian.module("src/sky")
+local backdrop = obsidian.module("src/backdrop")
 local overlay = obsidian.module("src/overlay")
 local music = obsidian.module("src/music")
 local gizmo = obsidian.module("src/gizmo")
@@ -15,13 +16,13 @@ local M = {
 	active = false, api = nil, panel = nil, cam = nil, anchor = nil, pose = nil, alone = false,
 	music_time = 0, music_started = false, hidden = {}, helldivers = "shown",
 	sky = "off", sky_brightness = 1, caption = "", caption_place = "bottom_left", caption_size = 40, last_keys = {}, cape = true,
-	self_id = nil, solo = false,
+	self_id = nil, solo = false, backdrop = false, backdrop_color = "green",
 }
 
 -- What needs a mission's content, and so stays off on the ship: the lights are beacon flares from the
--- mission's packages, the skies and the time of day belong to a planet's look, and the dust and cloud
--- shadows are layers of a planet's shading.
-M.MISSION_ONLY = { lights = true, sky = true, time = true, dust = true, clouds = true }
+-- mission's packages, the skies, the backdrops and the time of day belong to a planet's look, and the
+-- dust and cloud shadows are layers of a planet's shading.
+M.MISSION_ONLY = { lights = true, sky = true, backdrop = true, time = true, dust = true, clouds = true }
 M.SHIP_ONLY_REASON = "Not available on the ship."
 
 -- Whether a part of Photo Mode works where it's open: true, or false and the reason to show.
@@ -267,6 +268,7 @@ function M.start()
 	M.helldivers, M.hidden = "shown", {}
 	M.sky = M.default_sky()
 	M.sky_brightness = M.SKY_BRIGHTNESS
+	M.backdrop, M.backdrop_warned = false, false
 	M.cape = true
 	helldiver.begin(api.game.my_unit(), api)
 	-- The planet's fog as the mission set it, before any change, for the Fog slider.
@@ -339,6 +341,8 @@ function M.stop()
 	look.restore(api)
 	lights.clear()
 	sky.hide()
+	pcall(backdrop.hide)
+	M.backdrop = false
 	show_helldivers()
 	M.sky = "off"
 end
@@ -392,6 +396,11 @@ end
 function M.default_sky()
 	if M.supports("sky") and sky.available() then return "auto" end
 	return "off"
+end
+
+-- Whether the solid backdrop is asked for and can show here.
+function M.backdrop_shown()
+	return M.backdrop == true and M.supports("backdrop") and backdrop.available()
 end
 
 function M.sky_name()
@@ -466,8 +475,25 @@ function M.frame(dt)
 			if c.mode == "free" and c.position.z < floor + 0.4 then c.position.z = floor + 0.4 end
 		end
 	end
-	local name = M.supports("sky") and M.sky_name() or nil
-	look.extra = {}
+	look.extra, look.forced = {}, {}
+	local solid = M.backdrop_shown()
+	if solid then
+		-- The backdrop is behind everything: no sky, and nothing that would change the colour.
+		if sky.prop then sky.hide() end
+		local exposure = look.exposure_now()
+		local shown, why = backdrop.show(api, M.backdrop_color, pose.position, exposure)
+		if shown then
+			pose.far = math.max(pose.far or 0, backdrop.far())
+			look.forced = backdrop.forced(look.planet.bloom_y, exposure)
+			backdrop.tick(api, dt)
+		elseif not M.backdrop_warned then
+			M.backdrop_warned = true
+			obsidian.log("photo mode: backdrop " .. tostring(M.backdrop_color) .. " not shown: " .. tostring(why))
+		end
+	elseif backdrop.color then
+		backdrop.hide()
+	end
+	local name = not solid and M.supports("sky") and M.sky_name() or nil
 	if name then
 		-- The planet's fog covers the dome as it covers the level: Fog on the Look tab thins it.
 		local shown, why = sky.show(api, name, pose.position, M.sky_brightness)
@@ -567,13 +593,15 @@ function M.view()
 			{ keys = { "P" }, label = "Take photo" }, { keys = { "H" }, label = "Hide controls" }, { keys = { "F7" }, label = "Exit" },
 		}
 	end
+	-- The color overlay and grain would cover the backdrop too.
+	local solid = backdrop.color ~= nil
 	local film = nil
-	if (look.get("grain") or 0) > 0 then
+	if not solid and (look.get("grain") or 0) > 0 then
 		film = { grain = look.get("grain"), grain_type = look.get("grain_type"), grain_size = look.get("grain_size") }
 	end
 	return {
 		film = film,
-		tint = look.color(look.get("tint_color")), tint_amount = look.state.tint or 0, aspect = settings.get("aspect"), bars = settings.get("bars"),
+		tint = look.color(look.get("tint_color")), tint_amount = not solid and look.state.tint or 0, aspect = settings.get("aspect"), bars = settings.get("bars"),
 		grid = settings.get("grid"), caption = M.caption, caption_place = M.caption_place, caption_size = M.caption_size, guide = guide,
 		capturing = M.api.capture.busy(), markers = not M.controls_hidden and { lights = lights, pose = M.pose, to_screen = M.api.world.to_screen } or nil,
 	}

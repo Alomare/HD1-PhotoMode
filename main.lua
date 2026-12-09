@@ -25,6 +25,11 @@ overlay.load_grain()
 api.mod_settings.pause_row("photo_mode", { en = "Photo Mode" }, function() session.start() end,
 	{ when = function(screen) return screen == "game" or screen == "menu" end })
 
+-- The particles the game links to the camera, kept back while the solid backdrop shows (src/backdrop.lua).
+local backdrop = obsidian.module("src/backdrop")
+obsidian.hook("CameraManager", "add_camera_particle", backdrop.on_add_particle)
+obsidian.hook("CameraManager", "remove_camera_particle", backdrop.on_remove_particle)
+
 local function typing()
 	return session.panel and session.panel:typing()
 end

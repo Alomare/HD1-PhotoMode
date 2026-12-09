@@ -85,6 +85,9 @@ M.state = {}
 -- Values Photo Mode itself asks for while something needs them, such as fog that reaches the sky; a
 -- value the player set wins.
 M.extra = {}
+-- Values that win over the player's while something needs them, such as the solid backdrop, whose
+-- colour fog or bloom would change.
+M.forced = {}
 M.applied = {}  -- name -> { kind, value }, what reached api.world.shading
 M.applied_time = nil
 
@@ -179,7 +182,14 @@ function M.wanted(focus_override)
 	for name, w in pairs(M.extra) do
 		if not out[name] then out[name] = w end
 	end
+	for name, w in pairs(M.forced) do out[name] = w end
 	return out
+end
+
+-- The exposure on screen: the player's, or the planet's.
+function M.exposure_now()
+	if M.state.exposure then return M.state.exposure end
+	return M.planet_value("exposure")
 end
 
 local function same(a, b)
@@ -228,7 +238,7 @@ function M.restore(api)
 	M.applied = {}
 	if M.applied_time then pcall(api.world.time_of_day, nil) end
 	M.applied_time = nil
-	M.extra = {}
+	M.extra, M.forced = {}, {}
 	M.reset()
 end
 

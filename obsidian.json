@@ -21,6 +21,7 @@
     "src/look.lua",
     "src/lights.lua",
     "src/sky.lua",
+    "src/backdrop.lua",
     "src/overlay.lua",
     "src/icons.lua",
     "src/helldiver.lua",
@@ -41,7 +42,7 @@
   "options": [
     { "id": "fix_sky", "type": "toggle", "default": true,
       "label": { "en": "Fix skies" },
-      "description": { "en": "Clears the part of the picture past the level, where the game leaves smears of old frames, and adds the skies of the Sky row. Takes effect at the next launch." } }
+      "description": { "en": "Clears the part of the picture past the level, where the game leaves smears of old frames, and adds the skies and solid backdrops of the Light tab. Takes effect at the next launch." } }
   ],
   "resources": [
     { "type": "texture", "name": "photomode/grain/atlas", "bundle": "9cf71054ea26dddf", "data": "res/grain.texture" },
@@ -61,6 +62,24 @@
     { "type": "unit", "name": "photomode/sky/night", "bundle": "9cf71054ea26dddf", "data": "res/sky_night.unit", "when": { "fix_sky": true } },
     { "type": "texture", "name": "photomode/sky/overcast_map", "bundle": "9cf71054ea26dddf", "data": "res/sky_overcast.texture", "when": { "fix_sky": true } },
     { "type": "material", "name": "photomode/sky/overcast", "bundle": "9cf71054ea26dddf", "data": "res/sky_overcast.material", "when": { "fix_sky": true } },
-    { "type": "unit", "name": "photomode/sky/overcast", "bundle": "9cf71054ea26dddf", "data": "res/sky_overcast.unit", "when": { "fix_sky": true } }
+    { "type": "unit", "name": "photomode/sky/overcast", "bundle": "9cf71054ea26dddf", "data": "res/sky_overcast.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/green_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_green.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/green", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_green.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/green", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_green.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/blue_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_blue.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/blue", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_blue.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/blue", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_blue.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/magenta_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_magenta.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/magenta", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_magenta.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/magenta", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_magenta.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/white_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_white.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/white", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_white.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/white", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_white.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/grey_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_grey.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/grey", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_grey.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/grey", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_grey.unit", "when": { "fix_sky": true } },
+    { "type": "texture", "name": "photomode/backdrop/black_map", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_black.texture", "when": { "fix_sky": true } },
+    { "type": "material", "name": "photomode/backdrop/black", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_black.material", "when": { "fix_sky": true } },
+    { "type": "unit", "name": "photomode/backdrop/black", "bundle": "9cf71054ea26dddf", "data": "res/backdrop_black.unit", "when": { "fix_sky": true } }
   ]
 }

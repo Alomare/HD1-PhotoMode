@@ -273,12 +273,39 @@ test("the_sky_waits_for_the_option", function()
 	eq(#rec.props, 0, "no sky unit the game hasn't loaded")
 end)
 
+test("the_solid_backdrop_replaces_the_sky_and_clears_the_picture", function()
+	local session, rec = setup()
+	local look = obsidian.module("src/look")
+	session.start()
+	look.set("grain", 0.5)
+	look.set("tint", 0.3)
+	session.backdrop = true
+	session.frame(0.016)
+	eq(rec.props[1].name, "photomode/backdrop/green", "green unless another is picked")
+	for _, p in ipairs(rec.props) do eq(p.name:find("sky", 1, true), nil, "no sky with it") end
+	eq(rec.shading.vignette_opacity, 0)
+	eq(rec.shading.color_grading_enabled, 0)
+	local view = session.view()
+	eq(view.film, nil, "no grain")
+	eq(view.tint_amount, 0, "no color overlay")
+	session.backdrop = false
+	session.frame(0.016)
+	eq(obsidian.module("src/backdrop").color, nil, "the level back")
+	eq(rec.shading.vignette_opacity, nil, "the planet's vignette")
+	eq(session.view().tint_amount, 0.3, "the overlay back")
+	session.backdrop = true
+	session.frame(0.016)
+	session.stop()
+	eq(obsidian.module("src/backdrop").color, nil, "gone when Photo Mode closes")
+	eq(session.backdrop, false, "and off at the next opening")
+end)
+
 test("on_the_ship_photo_mode_opens_and_leaves_out_what_needs_a_mission", function()
 	local session, rec = setup({ state = "ship" })
 	eq(session.start(), true)
 	eq(session.place, "ship")
 	eq(rec.taken, true)
-	for _, feature in ipairs({ "lights", "sky", "time", "dust", "clouds" }) do
+	for _, feature in ipairs({ "lights", "sky", "backdrop", "time", "dust", "clouds" }) do
 		local ok, why = session.supports(feature)
 		eq(ok, false, feature)
 		eq(why, "Not available on the ship.")

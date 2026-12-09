@@ -14,8 +14,11 @@ checker. Each sky here is a copy of that unit whose only change is the name of i
 of that material whose only change is the name of its texture. The textures are drawn by this script:
 seamless clouds over a colour, or stars, uncompressed with every mip, as the dome's own is.
 
-Needs numpy and Pillow. Writes res/sky_<name>.unit, .material and .texture, res/render_config.bin, and
-internal/sky_preview.png.
+The backdrops are the same dome in one flat colour each, made small (16 by 16), as nothing on them needs
+detail. Their brightness on screen is set in src/backdrop.lua.
+
+Needs numpy and Pillow. Writes res/sky_<name>.unit, .material and .texture, res/backdrop_<name>.unit,
+.material and .texture, res/render_config.bin, and internal/sky_preview.png.
 """
 import io
 import struct
@@ -35,6 +38,10 @@ SHIP_BUNDLE = "ec181385e7000cf1"      # resource_packages/menu
 RENDER_BUNDLE = "1a9c33dcd0301dfd"    # core rendering: the render config and the shaders
 SIZE = 512
 SKIES = ["day", "dawn", "dusk", "night", "overcast"]
+# Texture colours of the backdrops, in the order of src/backdrop.lua.
+BACKDROPS = {"green": (0, 255, 0), "blue": (0, 0, 255), "magenta": (255, 0, 255), "white": (255, 255, 255),
+             "grey": (128, 128, 128), "black": (0, 0, 0)}
+BACKDROP_SIZE = 16
 
 
 def murmur64(data, seed=0):
@@ -181,13 +188,14 @@ def draw(name):
 def texture(rgb):
     """Uncompressed BGRA with every mip, and the four-byte category every texture resource ends with."""
     image = Image.fromarray(rgb, "RGB").convert("RGBA")
+    size = image.size[0]
     mips = [image]
     while mips[-1].size != (1, 1):
         w, h = mips[-1].size
         mips.append(mips[-1].resize((max(1, w // 2), max(1, h // 2)), Image.Resampling.BOX))
     header = bytearray(128)
     header[:4] = b"DDS "
-    struct.pack_into("<IIIIIII", header, 4, 124, 0x0002100F, SIZE, SIZE, SIZE * 4, 0, len(mips))
+    struct.pack_into("<IIIIIII", header, 4, 124, 0x0002100F, size, size, size * 4, 0, len(mips))
     header[60:64], header[68:72] = b"UVER", b"NVTT"
     struct.pack_into("<I", header, 72, 0x00020100)
     struct.pack_into("<IIIIIIII", header, 76, 32, 0x41, 0, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
@@ -236,6 +244,13 @@ def main():
         (RES / f"sky_{name}.material").write_bytes(replace_u64(material, checker, murmur64((base + "_map").encode())))
         (RES / f"sky_{name}.unit").write_bytes(replace_u64(unit, dome, murmur64(base.encode())))
         print("sky", name)
+    for name, colour in BACKDROPS.items():
+        base = f"photomode/backdrop/{name}"
+        rgb = np.broadcast_to(np.array(colour, np.uint8), (BACKDROP_SIZE, BACKDROP_SIZE, 3)).copy()
+        (RES / f"backdrop_{name}.texture").write_bytes(texture(rgb))
+        (RES / f"backdrop_{name}.material").write_bytes(replace_u64(material, checker, murmur64((base + "_map").encode())))
+        (RES / f"backdrop_{name}.unit").write_bytes(replace_u64(unit, dome, murmur64(base.encode())))
+        print("backdrop", name)
     render = find(RENDER_BUNDLE, "render_config", int(RENDER_BUNDLE, 16))
     (RES / "render_config.bin").write_bytes(fixed_render_config(render))
     print("render config", len(render), "->", len(render) + len(b"albedo normal mask self_illumination light_accumulation\0"))
