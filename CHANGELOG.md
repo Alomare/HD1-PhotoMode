@@ -2,7 +2,7 @@
 
 New, changed, fixed or removed features, one line each, brief and direct. The section for a release becomes the release notes.
 
-## Next
+## 1.7.0
 
 - New: added a solid backdrop to the Light tab. It hides the level behind one flat color (green, blue, magenta, white, grey or black), for pictures to cut out.
 
