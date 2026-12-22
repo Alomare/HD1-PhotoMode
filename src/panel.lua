@@ -45,7 +45,7 @@ local function looked(k, extra)
 	return opts
 end
 
-local function percent(v) return string.format("%d%%", v * 100 + 0.5) end
+local function percent(v) return string.format("%.0f%%", v * 100) end
 
 local function cam() return session.cam end
 
@@ -161,7 +161,7 @@ local function look_tab(page)
 	page:choice("Color overlay", looked("tint_color", { choices = COLORS, help = "Color laid over the whole picture. Photos keep it." }))
 	page:slider("Overlay strength", looked("tint", { min = 0, max = 0.6, step = 0.02, format = "%.2f", help = "Opacity of the color overlay. 0 turns it off." }))
 	page:header("Atmosphere")
-	page:slider("Fog", looked("fog", { min = 0, max = 3, step = 0.05, format = function(v) return v <= 0 and "None" or string.format("%d%%", v * 100 + 0.5) end,
+	page:slider("Fog", looked("fog", { min = 0, max = 3, step = 0.05, format = function(v) return v <= 0 and "None" or string.format("%.0f%%", v * 100) end,
 		help = "Fog thickness, where 100% is the planet's own fog and None clears it. Fog covers the sky as well." }))
 	page:choice("Fog color", looked("fog_color", { choices = COLORS, help = "Color that distant parts of the level fade to." }))
 	page:slider("Cloud shadows", looked("clouds", { min = 0, max = 1, step = 0.05, format = "%.2f", enabled = function() return session.supports("clouds") end, help = "Darkness of the cloud shadows moving across the ground." }))
@@ -297,14 +297,16 @@ local function alone_with_weapons()
 end
 
 -- Who the Helldiver and Pose tabs work on, once there's more than the player.
-local function subject_row(page)
-	if #poser.order < 2 then return end
+local function subject_row(page, posing)
+	-- Enemies are picked in the picture, and the list has only the one picked.
+	local shown = posing and poser.current or poser.person
 	local list = {}
-	for i, s in ipairs(poser.order) do list[i] = { id = i, label = s.name } end
-	page:choice("Helldiver", { choices = list,
-		get = function() for i, s in ipairs(poser.order) do if s == poser.current then return i end end return 1 end,
+	for i, s in ipairs(poser.order) do if not s.creature or s == shown then list[#list + 1] = { id = i, label = s.name } end end
+	if #list < 2 then return end
+	page:choice(posing and "Character" or "Helldiver", { choices = list,
+		get = function() for i, s in ipairs(poser.order) do if s == shown then return i end end return 1 end,
 		set = function(i) if poser.order[i] then poser.pick(poser.order[i].unit) end page:refresh() end,
-		help = "The Helldiver to pose and dress: the player or a bot. A click on a name in the picture does the same." })
+		help = posing and "Who to pose. A click on any Helldiver, bot or enemy in the picture does the same." or "The Helldiver to dress: the player or a bot." })
 end
 
 local PART_HELP = {
@@ -397,7 +399,7 @@ local function reset_helldiver()
 	return "Helldiver reset"
 end
 
-local function degrees(v) return string.format("%d deg", v >= 0 and v + 0.5 or v - 0.5) end
+local function degrees(v) return (string.format("%.0f deg", v):gsub("^%-0 ", "0 ")) end
 
 local function root_row(page, label, k, extra)
 	local opts = { get = function() return poser.root_value(k) end, set = function(v) poser.set_root(k, v) end, default = k == "size" and 1 or 0, enabled = alone_only }
@@ -410,14 +412,35 @@ local TURN_HELP = {
 	other = { "Bends the part forward or back. The red ring does the same.", "Swings the part to a side. The green ring does the same.", "Turns the part on the spot. The blue ring does the same." },
 }
 
+local function shape_row(page, side, label)
+	local list = {}
+	for i, h in ipairs(poser.HANDS) do list[i] = { id = h.id, label = h.label } end
+	if poser.hand_value(side) == "custom" then list[#list + 1] = { id = "custom", label = "Custom" } end
+	page:choice(label, { choices = list, default = "game", enabled = alone_only, get = function() return poser.hand_value(side) end,
+		set = function(v) if v ~= "custom" then poser.set_hand(side, v) end end, help = "The shape of the hand. The sliders of the fingers change it further." })
+end
+
+local function finger_rows(page, side, id, label)
+	page:slider(label, { min = poser.CURL_MIN, max = poser.CURL_MAX, step = 0.05, format = percent, enabled = alone_only, get = function() return poser.curl_value(side, id) end,
+		set = function(v) poser.set_curl(side, id, v) end, help = "How far the finger is closed. In a close view, the handle on the finger does the same." })
+end
+
 local function part_rows(page)
 	local parts = { { id = "none", label = "None" } }
-	for _, n in ipairs(poser.NODES) do parts[#parts + 1] = { id = n.id, label = n.label } end
+	for _, n in ipairs(poser.nodes()) do parts[#parts + 1] = { id = n.id, label = n.label } end
 	page:choice("Part", { choices = parts, get = function() local n = poser.selected() return n and n.id or "none" end,
 		set = function(v) poser.select(v ~= "none" and v or nil) page:refresh() end, enabled = alone_only,
 		help = "The part the rows below change. A click on a handle picks it too." })
 	local node = poser.selected()
 	if not node then return end
+	if node.kind == "finger" then
+		finger_rows(page, node.side, node.finger, "Curl")
+		page:slider("Sideways", { min = -poser.SPREAD, max = poser.SPREAD, step = 1, format = degrees, default = 0, enabled = alone_only,
+			get = function() return poser.spread_value(node.side, node.finger) end, set = function(v) poser.set_spread(node.side, node.finger, v) end,
+			help = "Turns the finger toward the thumb, or away from it below 0." })
+		page:action("Reset part", function() poser.reset_part() page:refresh() end, { enabled = alone_only, help = "Gives the part back to the game's animation." })
+		return
+	end
 	local place = node.kind == "place"
 	if place then
 		root_row(page, "Move sideways", 1, { min = -5, max = 5, step = 0.05, format = "%.2f m", help = "Moves the Helldiver right, or left below 0." })
@@ -431,22 +454,23 @@ local function part_rows(page)
 			help = (place and TURN_HELP.place or TURN_HELP.other)[i] })
 	end
 	page:action("Reset part", function() poser.reset_part() page:refresh() end, { enabled = alone_only, help = "Gives the part back to the game's animation." })
+	-- A hand comes with the fingers, here where the hand was picked.
+	local side = node.id == "l_hand" and "l_" or node.id == "r_hand" and "r_" or nil
+	if side then
+		shape_row(page, side, "Hand shape")
+		for _, f in ipairs(poser.FINGERS) do finger_rows(page, side, f.id, f.label) end
+	end
 end
 
 local function hand_rows(page)
 	for _, side in ipairs({ { "l_", "Left" }, { "r_", "Right" } }) do
-		local list = {}
-		for i, h in ipairs(poser.HANDS) do list[i] = { id = h.id, label = h.label } end
-		if poser.hand_value(side[1]) == "custom" then list[#list + 1] = { id = "custom", label = "Custom" } end
-		page:choice(side[2] .. " fingers", { choices = list, default = "game", enabled = alone_only, get = function() return poser.hand_value(side[1]) end,
-			set = function(v) if v ~= "custom" then poser.set_hand(side[1], v) end end, help = "The shape of the hand." })
+		shape_row(page, side[1], side[2] .. " hand")
 	end
 	page:page("Finger by finger", function(sub)
 		for _, side in ipairs({ { "l_", "Left hand" }, { "r_", "Right hand" } }) do
 			sub:header(side[2])
 			for _, f in ipairs(poser.FINGERS) do
-				sub:slider(f.label, { min = -0.2, max = 1.1, step = 0.05, format = percent, enabled = alone_only, get = function() return poser.curl_value(side[1], f.id) end,
-					set = function(v) poser.set_curl(side[1], f.id, v) end, help = "How far the finger is closed." })
+				finger_rows(sub, side[1], f.id, f.label)
 			end
 		end
 	end, { help = "One slider for each finger.", enabled = alone_only })
@@ -488,16 +512,24 @@ local function pose_tab(page)
 		page:label("Only with nobody else in the lobby.")
 		return
 	end
-	subject_row(page)
-	page:choice("Handles", { choices = { { id = "body", label = "Body" }, { id = "cape", label = "Cape" }, { id = "off", label = "Off" } }, default = "body",
+	subject_row(page, true)
+	local creature = poser.current ~= nil and poser.current.creature == true
+	local sets = creature and { { id = "body", label = "Body" }, { id = "off", label = "Off" } } or { { id = "body", label = "Body" }, { id = "cape", label = "Cape" }, { id = "off", label = "Off" } }
+	page:choice("Handles", { choices = sets, default = "body",
 		get = function() return poser.handles end, set = function(v) poser.handles = v end,
 		help = "Drag a handle to move the part, with the wheel to push it nearer or farther. Drag a ring to turn the part. Alt moves slower." })
-	page:toggle("Feet stay in place", { get = function() return poser.feet end, set = function(v) poser.feet = v end, default = true,
-		help = "Bends the legs to keep the feet where they stand while the hips move." })
-	page:action("Undo", function() if not poser.undo() then return "Nothing to undo." end page:refresh() end, { help = "Takes back the last change to this Helldiver's pose." })
+	if not creature then page:toggle("Feet stay in place", { get = function() return poser.feet end, set = function(v) poser.feet = v end, default = true,
+		help = "Bends the legs to keep the feet where they stand while the hips move." }) end
+	page:action("Undo", function() if not poser.undo() then return "Nothing to undo." end page:refresh() end, { help = "Takes back the last change to this pose. U does the same." })
 	page:action("Redo", function() if not poser.redo() then return "Nothing to redo." end page:refresh() end, { help = "Makes the last change taken back again." })
 	page:header("Part")
 	part_rows(page)
+	-- The rest is made for a Helldiver's body.
+	if creature then
+		page:header("Whole pose")
+		page:action("Reset pose", function() poser.reset_all() page:refresh() end, { enabled = alone_only, help = "Gives the whole body back to the game's animation." })
+		return
+	end
 	page:header("Hands")
 	hand_rows(page)
 	page:header("Whole pose")
@@ -525,7 +557,7 @@ local function reset_pose()
 	poser.reset_all()
 	poser.handles, poser.feet = "body", true
 	helldiver.set("pose_time", helldiver.DEFAULTS.pose_time)
-	if helldiver.pose_of(session.subject()) ~= "game" then session.set_pose("game") end
+	if not (poser.current and poser.current.creature) and helldiver.pose_of(session.subject()) ~= "game" then session.set_pose("game") end
 	if M.panel then M.panel:refresh() end
 	return "Pose reset"
 end

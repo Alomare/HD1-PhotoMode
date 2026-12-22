@@ -13,6 +13,7 @@ local gizmo = obsidian.module("src/gizmo")
 local helldiver = obsidian.module("src/helldiver")
 local pose_data = obsidian.module("src/pose")
 local poser = obsidian.module("src/poser")
+local creature = obsidian.module("src/creature")
 local wardrobe = obsidian.module("src/wardrobe")
 local confirm = obsidian.module("src/confirm")
 
@@ -279,6 +280,7 @@ function M.start()
 	M.controls_hidden, M.sky_warned = false, false
 	M.tab, M.look_wait = 1, 0.5
 	M.helldivers, M.hidden = "shown", {}
+	M.other_units, M.others_wait = nil, 0
 	M.sky = M.default_sky()
 	M.sky_brightness = M.SKY_BRIGHTNESS
 	M.backdrop, M.backdrop_warned = false, false
@@ -309,14 +311,42 @@ local function show_helldivers()
 	M.hidden = {}
 end
 
--- Who can be posed: the player's Helldiver and the bots of this machine, alone in the lobby only, where
--- nobody else's game goes on meanwhile.
+-- "SCOUT COMMANDER" as "Scout commander".
+local function plain_name(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	return name:sub(1, 1):upper() .. name:sub(2):lower()
+end
+
+-- The other characters the game animates, looked for less often: it goes through every unit.
+M.OTHERS_EVERY = 4
+local function others(api, seen)
+	M.others_wait = (M.others_wait or 0) - 0.5
+	if M.others_wait <= 0 or not M.other_units then
+		M.others_wait = M.OTHERS_EVERY
+		-- Helldivers that can't be posed, and what they carry, aren't anyone else.
+		local skip = {}
+		for unit in pairs(seen) do skip[unit] = true end
+		for _, p in ipairs(api.game.all_avatars()) do if p.unit then skip[p.unit] = true end end
+		local all = {}
+		for unit in pairs(skip) do all[#all + 1] = unit end
+		for _, unit in ipairs(all) do
+			local ok, parts = pcall(api.world.parts_of, unit)
+			for _, u in ipairs(ok and type(parts) == "table" and parts or {}) do skip[u] = true end
+		end
+		local ok, units = pcall(creature.others, skip)
+		M.other_units = ok and units or {}
+	end
+	return M.other_units
+end
+
+-- Who can be posed: the player's Helldiver, the bots of this machine, the enemies and the other characters
+-- around, alone in the lobby only, where nobody else's game goes on meanwhile.
 function M.find_helldivers()
 	local list, seen = {}, {}
-	local function add(unit, name)
-		if unit and not seen[unit] and pose_data.alive(unit) and pose_data.node(unit, "spine4") then
+	local function add(unit, name, other)
+		if unit and not seen[unit] and pose_data.alive(unit) and (other or pose_data.node(unit, "spine4")) then
 			seen[unit] = true
-			list[#list + 1] = { unit = unit, name = name }
+			list[#list + 1] = { unit = unit, name = name, creature = other }
 		end
 	end
 	if M.alone then
@@ -329,6 +359,15 @@ function M.find_helldivers()
 				if got and not dead then add(unit, type(b.name) == "string" and b.name or "Bot " .. i) end
 			end
 		end
+		local enemies = M.api.enemies
+		if enemies and enemies.list then
+			local ok, units = pcall(enemies.list)
+			for _, unit in ipairs(ok and units or {}) do
+				local got, info = pcall(enemies.info, unit)
+				add(unit, got and type(info) == "table" and plain_name(info.name) or "Enemy", true)
+			end
+		end
+		for _, unit in ipairs(others(M.api, seen)) do add(unit, "Character", true) end
 	end
 	local before = #poser.order
 	poser.set_subjects(list)
@@ -336,7 +375,7 @@ function M.find_helldivers()
 end
 
 -- The Helldiver the Helldiver and Pose tabs work on.
-function M.subject() return poser.current and poser.current.unit or M.api.game.my_unit() end
+function M.subject() return poser.person and poser.person.unit or M.api.game.my_unit() end
 
 local function cape_unit()
 	local unit = M.api.game.my_unit()
@@ -645,12 +684,13 @@ end
 
 -- Sends a pose. Answers a line for the panel when it didn't go. (M.pose is the camera's pose.)
 function M.set_pose(id)
+	if poser.current and poser.current.creature then return "Only for Helldivers." end
 	local unit = M.subject()
 	-- Parts posed by hand would hide the animation: they go back first, as one step to undo.
 	local s = poser.current
 	if s and next(s.data.bones) then
 		poser.note()
-		s.data.bones, s.curls = {}, nil
+		s.data.bones = {}
 	end
 	local ok, why = helldiver.pose(id, unit)
 	if ok then return nil end

@@ -29,9 +29,10 @@ The Pose tab works with nobody else in the lobby. It shows handles on the Helldi
 - Click a handle to pick the part. Drag one of the three rings to turn the part, or use the sliders in the panel.
 - While dragging, the wheel pushes the part away or pulls it closer, and Alt moves it slower.
 - Set Handles to Cape to shape the cape. Let the cape hang drops the cape the way it would fall in the pose.
-- Finger shapes, mirroring, undo and saved poses are on the same tab. A game animation can be the start of a pose.
+- Pick a hand to get a shape and a slider for each finger. In a close view every finger has a handle: drag the handle to bend the finger or turn the finger to a side.
+- Mirroring, undo and saved poses are on the same tab. A game animation can be the start of a pose.
 
-With bots in the mission, click a bot's name in the picture to pose that bot.
+Click a bot or an enemy in the picture to pose that one. Enemies have a handle on every joint: drag the end of a limb to pull the limb along, or the body to move the enemy. Click the player to go back.
 
 A saved pose can be written to the photo folder as a Lua file, to share or to use in a mod. `src/pose.lua` describes the format.
 

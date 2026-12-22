@@ -5,7 +5,8 @@ New, changed, fixed or removed features, one line each, brief and direct. The se
 ## Next
 
 - New: added a Pose tab for posing the Helldiver by hand, with nobody else in the lobby. Drag the handles on the body to move the hands, feet, elbows, knees, hips, chest, head and cape, and drag the rings or use the sliders to turn a part. It has finger shapes, mirroring, undo (U), saved poses and pose files.
-- New: bots can be posed too, by clicking the bot's name in the picture.
+- New: bots and enemies can be posed too, by clicking them in the picture. Enemies have handles on every joint, and can be moved, turned and resized.
+- New: each finger can be posed alone, with sliders under the picked hand and with handles on the fingers in a close view.
 - New: added equipment to the Helldiver tab. Any helmet, armor, cape, body type and weapon from the game or installed mods can be shown on the Helldiver or a bot, owned or not, until Photo Mode closes. Weapons can be changed in missions only.
 - New: Photo Mode asks before closing. The question can be turned off on the Settings tab.
 - Changed: the game's animations and the Helldiver's size, place and turn moved to the Pose tab.

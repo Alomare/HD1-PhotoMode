@@ -155,6 +155,72 @@ test("every finger closes toward the palm, never backwards", function()
 	end
 end)
 
+test("a dragged finger bends and turns to the mouse, and the sliders follow, on both hands", function()
+	local poser, pose, unit = setup()
+	for _, side in ipairs({ "l_", "r_" }) do
+		for _, f in ipairs(poser.FINGERS) do
+			local tip = side .. "finger_" .. f.id .. "3"
+			-- A place the finger can reach: where another curl and turn put it.
+			poser.set_curl(side, f.id, 0.7) poser.set_spread(side, f.id, 12)
+			pose.apply()
+			near(poser.curl_value(side, f.id), 0.7, tip .. " curl", 1e-3) near(poser.spread_value(side, f.id), 12, tip .. " spread", 1e-2)
+			local want = unit.world(tip)
+			poser.set_curl(side, f.id, 0) poser.set_spread(side, f.id, 0)
+			pose.apply()
+			drag(poser, pose, side .. f.id, pose.sub(want, unit.world(tip)))
+			near(gap(unit.world(tip), want), 0, tip, 2e-3)
+			near(poser.curl_value(side, f.id), 0.7, tip .. " bent", 0.05)
+			near(poser.spread_value(side, f.id), 12, tip .. " turned", 1.5)
+			poser.undo()
+			near(poser.curl_value(side, f.id), 0, tip .. " undone", 1e-3)
+		end
+	end
+end)
+
+test("a finger turned to a side goes toward the thumb, on both hands", function()
+	local poser, pose, unit = setup()
+	for _, side in ipairs({ "l_", "r_" }) do
+		poser.set_hand(side, "open") pose.apply()
+		local thumb, tip = unit.world(side .. "finger_thumb_1"), side .. "finger_index3"
+		local before = gap(unit.world(tip), thumb)
+		poser.set_spread(side, "index", 20) pose.apply()
+		eq(gap(unit.world(tip), thumb) < before, true, side)
+	end
+end)
+
+test("the hand's shape is known after undo and on the mirrored hand", function()
+	local poser, pose = setup()
+	poser.set_hand("l_", "fist")
+	pose.apply()
+	poser.mirror("l")
+	pose.apply()
+	eq(poser.hand_value("r_"), "fist", "mirrored")
+	poser.set_hand("l_", "open")
+	poser.undo()
+	eq(poser.hand_value("l_"), "fist", "undone")
+end)
+
+test("fingers have handles once the hand is picked and close", function()
+	local poser, pose, unit = setup()
+	local function count(c)
+		local n = 0
+		for _, o in ipairs(poser.placed(c)) do if o.node.kind == "finger" then n = n + 1 end end
+		return n
+	end
+	local wrist = unit.world("l_wrist")
+	local function from(far)
+		local function to_screen(p) local d = p.y - wrist[2] + far if d <= 0 then return nil end return 960 + (p.x - wrist[1]) * 1000 / d, 540 + (p.z - wrist[3]) * 1000 / d, true end
+		return { to_screen = to_screen, pose = { position = { x = wrist[1], y = wrist[2] - far, z = wrist[3] }, fov = 50 }, screen_h = 1080 }
+	end
+	eq(count(from(1)), 0, "not picked")
+	poser.select("l_hand")
+	eq(count(from(1)), 5, "close")
+	eq(count(from(6)), 0, "far")
+	poser.select("l_index")
+	eq(count(from(1)), 5, "the other fingers stay")
+	eq(#poser.rings(from(1)), 0, "no rings on a finger")
+end)
+
 test("undo, reset and mirror work on the picked Helldiver alone", function()
 	local pose, one = engine()
 	local two = { alive = true, nodes = {} }

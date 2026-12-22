@@ -11,11 +11,14 @@ return function()
 	-- A node's place and rotation in the level: the root's size reaches every node under it.
 	local function world(u, i)
 		local n = u.nodes[i]
-		local parent = pose.REST[pose.NAMES[i + 1]].parent
-		if not parent then return n.p, n.r, n.s[1] end
-		local p, r, s = world(u, index[parent])
+		-- u.up: the parents of a unit that isn't a Helldiver.
+		local parent = not u.up and pose.REST[pose.NAMES[i + 1]].parent
+		local over = u.up and u.up[i] or parent and index[parent]
+		if not over then return n.p, n.r, n.s[1] end
+		local p, r, s = world(u, over)
 		return pose.add(p, pose.rotate(r, n.p), s), pose.unit(pose.mul(r, n.r)), s
 	end
+	pose.world_in_test = world
 	unit.world = function(name) local p, r = world(unit, index[name]) return p, r end
 	-- One actor on a cape bone that the physics moves, and one on a bone that follows the animation.
 	unit.actors = { [0] = { node = index.l_cape_ragdoll4, kinematic = false }, [1] = { node = index.spine4, kinematic = true } }
@@ -24,7 +27,9 @@ return function()
 	rawset(_G, "Unit", {
 		num_actors = function() return 2 end, actor = function(u, i) return u.actors and u.actors[i] end,
 		world_position = function(u, i) return v3((world(u, i))) end, world_rotation = function(u, i) local _, r = world(u, i) return r end,
-		alive = function(u) return u.alive end, has_node = function(_, n) return index[n] ~= nil end, node = function(_, n) return index[n] end,
+		alive = function(u) return u.alive end, has_node = function(u, n) return not u.up and index[n] ~= nil end, node = function(_, n) return index[n] end,
+		num_scene_graph_items = function(u) return #u.nodes + 1 end, scene_graph_parent = function(u, i) return u.up and u.up[i] or index[pose.REST[pose.NAMES[i + 1]].parent] end,
+		has_animation_state_machine = function(u) return u.animated ~= false end,
 		local_rotation = function(u, i) return u.nodes[i].r end, local_position = function(u, i) return v3(u.nodes[i].p) end,
 		local_scale = function(u, i) return v3(u.nodes[i].s) end,
 		set_local_rotation = function(u, i, q) u.nodes[i].r = { q[1], q[2], q[3], q[4] } end,

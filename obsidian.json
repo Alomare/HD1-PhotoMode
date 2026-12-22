@@ -26,6 +26,7 @@
     "src/icons.lua",
     "src/helldiver.lua",
     "src/pose.lua",
+    "src/creature.lua",
     "src/poser.lua",
     "src/wardrobe.lua",
     "src/poses.lua",

@@ -11,7 +11,8 @@
 --   arm and leave the rest moving.
 -- root: optional. How far the whole Helldiver is moved and turned from where the game has it, in the
 --   Helldiver's own axes (x right, y forward, z up), and the size, 1 being the game's.
--- Bone names are the Helldiver's: M.NAMES. "boss" carries the whole body over the feet.
+-- Bone names are the Helldiver's: M.NAMES. "boss" carries the whole body over the feet. On any other
+--   character a bone is "#" and its number in the unit, which fits only the same kind of character.
 --
 -- How: the game writes every animated bone each frame, in a stopped game too, so a pose is written each
 -- frame between the animation and the scene update (M.install). The physics moves the cape, and leaves it alone
@@ -154,6 +155,24 @@ function M.dir(a)
 	return { a[1] / l, a[2] / l, a[3] / l }
 end
 
+-- The rotation with these three directions as x, y and z.
+function M.from_axes(x, y, z)
+	local m00, m11, m22 = x[1], y[2], z[3]
+	local t = m00 + m11 + m22
+	if t > 0 then
+		local s = math.sqrt(t + 1) * 2
+		return M.unit({ (y[3] - z[2]) / s, (z[1] - x[3]) / s, (x[2] - y[1]) / s, s / 4 })
+	elseif m00 > m11 and m00 > m22 then
+		local s = math.sqrt(1 + m00 - m11 - m22) * 2
+		return M.unit({ s / 4, (y[1] + x[2]) / s, (z[1] + x[3]) / s, (y[3] - z[2]) / s })
+	elseif m11 > m22 then
+		local s = math.sqrt(1 + m11 - m00 - m22) * 2
+		return M.unit({ (y[1] + x[2]) / s, s / 4, (z[2] + y[3]) / s, (z[1] - x[3]) / s })
+	end
+	local s = math.sqrt(1 + m22 - m00 - m11) * 2
+	return M.unit({ (z[1] + x[3]) / s, (z[2] + y[3]) / s, s / 4, (x[2] - y[1]) / s })
+end
+
 -- The turn by an angle in radians about a direction.
 function M.about(axis, angle)
 	local s = math.sin(angle / 2)
@@ -212,13 +231,14 @@ local function list_of(t, n)
 end
 
 -- A copy with only what a pose holds, every number checked and every rotation made a unit one; nil and
--- the reason for anything that isn't a pose. Bones the Helldiver doesn't have are left out.
-function M.clean(data)
+-- the reason for anything that isn't a pose. Bones the Helldiver doesn't have are left out, and with
+-- numbered, those called by a number stay in.
+function M.clean(data, numbered)
 	if type(data) ~= "table" or type(data.bones) ~= "table" then return nil, "not_a_pose" end
 	if data.version ~= nil and (type(data.version) ~= "number" or data.version > M.VERSION) then return nil, "newer_version" end
 	local out = M.new()
 	for name, b in pairs(data.bones) do
-		if M.REST[name] and type(b) == "table" then
+		if type(b) == "table" and (M.REST[name] or numbered and tostring(name):find("^#%d+$")) then
 			local r, p = list_of(b.r, 4), list_of(b.p, 3)
 			if r then out.bones[name] = { r = M.unit(r), p = p } end
 		end
@@ -232,7 +252,7 @@ function M.clean(data)
 	return out
 end
 
-function M.copy(data) return M.clean(data) end
+function M.copy(data) return M.clean(data, true) end
 
 -- ---- on a unit ----------------------------------------------------------------------------------------
 
@@ -251,6 +271,8 @@ end
 -- A bone's node in a unit, or nil.
 function M.node(unit, name)
 	local U = g("Unit")
+	local number = tonumber(name:match("^#(%d+)$"))
+	if number then return number < U.num_scene_graph_items(unit) and number or nil end
 	if U.has_node and not U.has_node(unit, name) then return nil end
 	local ok, i = pcall(U.node, unit, name)
 	return ok and i or nil
