@@ -25,6 +25,11 @@
     "src/overlay.lua",
     "src/icons.lua",
     "src/helldiver.lua",
+    "src/pose.lua",
+    "src/poser.lua",
+    "src/wardrobe.lua",
+    "src/poses.lua",
+    "src/confirm.lua",
     "src/panel.lua",
     "src/music.lua",
     "src/gizmo.lua",
@@ -37,7 +42,8 @@
   "keybinds": [
     { "id": "toggle", "default": "f7", "label": { "en": "Open or close Photo Mode" } },
     { "id": "capture", "default": "p", "label": { "en": "Take a picture" } },
-    { "id": "hide", "default": "h", "label": { "en": "Hide or show the controls" } }
+    { "id": "hide", "default": "h", "label": { "en": "Hide or show the controls" } },
+    { "id": "undo", "default": "u", "label": { "en": "Undo the last change to a pose" } }
   ],
   "options": [
     { "id": "fix_sky", "type": "toggle", "default": true,

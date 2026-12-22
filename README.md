@@ -2,11 +2,11 @@
 
 A photo mode for HELLDIVERS (2015), for the [Obsidian](https://github.com/Alomare/ObsidianLauncher) mod manager.
 
-Photo Mode stops the mission, clears the HUD and hands you the camera. A control panel sets the lens, depth of field, filters, fog, time of day and sun, places up to 8 lights, and poses the Helldiver. A solid backdrop hides the level behind one flat color (green, blue, magenta, white, grey or black), for pictures to cut out. Pictures are saved to `Pictures\Helldivers`.
+Photo Mode stops the mission, clears the HUD and hands you the camera. A control panel sets the lens, depth of field, filters, fog, time of day and sun, places up to 8 lights, poses the Helldiver part by part and changes the Helldiver's equipment. A solid backdrop hides the level behind one flat color (green, blue, magenta, white, grey or black), for pictures to cut out. Pictures are saved to `Pictures\Helldivers`.
 
 ## How to use
 
-Press **F7**, or pick **PHOTO MODE** in the pause menu, during a mission or on the ship. Press Esc or F7 to leave, and everything goes back as it was.
+Press **F7**, or pick **PHOTO MODE** in the pause menu, during a mission or on the ship. Press Esc or F7 to leave: Photo Mode asks first, then everything goes back as it was. The question can be turned off on the Settings tab.
 
 | Key | What it does |
 |---|---|
@@ -17,8 +17,27 @@ Press **F7**, or pick **PHOTO MODE** in the pause menu, during a mission or on t
 | Left mouse button, twice | Focus on the point under the cursor |
 | P | Take a picture |
 | H | Hide or show the panel |
+| U | Undo the last change to a pose |
 
-P, H and F7 can be changed in the Keys tab of Photo Mode in Obsidian.
+P, H, U and F7 can be changed in the Keys tab of Photo Mode in Obsidian.
+
+## Posing
+
+The Pose tab works with nobody else in the lobby. It shows handles on the Helldiver:
+
+- Drag a handle to move that part. Hands and feet pull the arm or leg along, the chest and head lean, and the hips move the body while the feet stay in place. The handle on the ground moves the whole Helldiver.
+- Click a handle to pick the part. Drag one of the three rings to turn the part, or use the sliders in the panel.
+- While dragging, the wheel pushes the part away or pulls it closer, and Alt moves it slower.
+- Set Handles to Cape to shape the cape. Let the cape hang drops the cape the way it would fall in the pose.
+- Finger shapes, mirroring, undo and saved poses are on the same tab. A game animation can be the start of a pose.
+
+With bots in the mission, click a bot's name in the picture to pose that bot.
+
+A saved pose can be written to the photo folder as a Lua file, to share or to use in a mod. `src/pose.lua` describes the format.
+
+## Equipment
+
+The Helldiver tab shows any helmet, armor, cape and weapon from the game or from installed mods, owned or not. These changes are only on this screen: other players do not see them, nothing is saved, and the Helldiver's equipment returns when Photo Mode closes.
 
 ## Known issues
 

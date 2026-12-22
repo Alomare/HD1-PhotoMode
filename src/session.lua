@@ -11,6 +11,10 @@ local overlay = obsidian.module("src/overlay")
 local music = obsidian.module("src/music")
 local gizmo = obsidian.module("src/gizmo")
 local helldiver = obsidian.module("src/helldiver")
+local pose_data = obsidian.module("src/pose")
+local poser = obsidian.module("src/poser")
+local wardrobe = obsidian.module("src/wardrobe")
+local confirm = obsidian.module("src/confirm")
 
 local M = {
 	active = false, api = nil, panel = nil, cam = nil, anchor = nil, pose = nil, alone = false,
@@ -114,7 +118,14 @@ local last_cursor = nil
 -- What the keys, the mouse and a pad ask of the camera this frame.
 function M.read_input(dt)
 	local input = { move = { x = 0, y = 0, z = 0 }, look = { x = 0, y = 0 }, zoom = 0, turn = 0, roll = 0 }
-	if M.locked then return input end
+	if confirm.on then
+		M.mouse_now = mouse()
+		return input
+	end
+	if M.locked then
+		M.mouse_now = mouse()
+		return input
+	end
 	-- A number typed into the panel takes no letters, so the camera keeps moving. Obsidian API before
 	-- 1.29.2 doesn't say what is typed, and then every key stays with the panel.
 	if M.panel then
@@ -155,7 +166,8 @@ function M.read_input(dt)
 		end
 		M.set_looking(m.right)
 		M.mouse_now = m
-		if m.wheel ~= 0 and not (M.panel and M.panel:under_mouse()) then input.zoom = m.wheel > 0 and 1 or -1 end
+		-- While a handle is dragged the wheel pushes it nearer or farther instead.
+		if m.wheel ~= 0 and not poser.drag and not (M.panel and M.panel:under_mouse()) then input.zoom = m.wheel > 0 and 1 or -1 end
 	end
 	-- A pad's sticks, where there is one: the left moves, the right looks.
 	local pad = g("Pad1")
@@ -265,12 +277,16 @@ function M.start()
 	api.music.pause()
 	M.music_time, M.music_started = 0, false
 	M.controls_hidden, M.sky_warned = false, false
+	M.tab, M.look_wait = 1, 0.5
 	M.helldivers, M.hidden = "shown", {}
 	M.sky = M.default_sky()
 	M.sky_brightness = M.SKY_BRIGHTNESS
 	M.backdrop, M.backdrop_warned = false, false
 	M.cape = true
 	helldiver.begin(api.game.my_unit(), api)
+	wardrobe.api = api
+	wardrobe.find_colors()
+	M.find_helldivers()
 	-- The planet's fog as the mission set it, before any change, for the Fog slider.
 	read_planet(api)
 	look.planet_fog = nil
@@ -284,10 +300,43 @@ function M.start()
 end
 
 local function show_helldivers()
-	for unit in pairs(M.hidden) do pcall(M.api.world.visible, unit, true) end
+	for unit in pairs(M.hidden) do
+		pcall(M.api.world.visible, unit, true)
+		-- The size it's posed with goes on again.
+		local h = pose_data.held[unit]
+		if h then h.hidden, h.rooted = false, true end
+	end
 	M.hidden = {}
-	helldiver.hidden = false
 end
+
+-- Who can be posed: the player's Helldiver and the bots of this machine, alone in the lobby only, where
+-- nobody else's game goes on meanwhile.
+function M.find_helldivers()
+	local list, seen = {}, {}
+	local function add(unit, name)
+		if unit and not seen[unit] and pose_data.alive(unit) and pose_data.node(unit, "spine4") then
+			seen[unit] = true
+			list[#list + 1] = { unit = unit, name = name }
+		end
+	end
+	if M.alone then
+		add(M.api.game.my_unit(), "Player")
+		if M.api.bots and M.api.bots.all then
+			local ok, bots = pcall(M.api.bots.all)
+			for i, b in ipairs(ok and bots or {}) do
+				local got, unit = pcall(b.unit, b)
+				local dead = type(b.dead) == "function" and select(2, pcall(b.dead, b)) == true
+				if got and not dead then add(unit, type(b.name) == "string" and b.name or "Bot " .. i) end
+			end
+		end
+	end
+	local before = #poser.order
+	poser.set_subjects(list)
+	if #poser.order ~= before and M.panel and type(M.panel.refresh) == "function" and M.panel:is_open() then pcall(M.panel.refresh, M.panel) end
+end
+
+-- The Helldiver the Helldiver and Pose tabs work on.
+function M.subject() return poser.current and poser.current.unit or M.api.game.my_unit() end
 
 local function cape_unit()
 	local unit = M.api.game.my_unit()
@@ -298,7 +347,7 @@ end
 function M.set_cape(on)
 	M.cape = on ~= false
 	local cape = cape_unit()
-	if cape and not helldiver.hidden then pcall(M.api.world.visible, cape, M.cape) end
+	if cape and not M.hidden[M.api.game.my_unit()] then pcall(M.api.world.visible, cape, M.cape) end
 end
 
 -- Shown, "mine" or "all" hidden.
@@ -309,17 +358,18 @@ function M.set_helldivers(which)
 		for _, p in ipairs(M.api.game.all_avatars()) do
 			if p.unit and (which == "all" or p.owned) and M.api.world.visible(p.unit, false) then
 				M.hidden[p.unit] = true
-				if p.owned then helldiver.hidden = true end
+				if pose_data.held[p.unit] then pose_data.held[p.unit].hidden = true end
 			end
 		end
 	end
-	if not M.cape and not helldiver.hidden then M.set_cape(false) end
+	if not M.cape and not M.hidden[M.api.game.my_unit()] then M.set_cape(false) end
 end
 
 function M.stop()
 	if not M.active then return end
 	local api = M.api
 	M.active = false
+	confirm.close()
 	if M.panel and M.panel:is_open() then M.panel:close() end
 	pcall(api.world.camera.release)
 	pcall(api.world.camera.photo, false)
@@ -328,7 +378,9 @@ function M.stop()
 	pcall(api.music.resume)
 	-- Shown first, so the Helldiver goes back to the size it had, not the hidden one.
 	show_helldivers()
+	pcall(poser.stop)
 	pcall(helldiver.restore, api)
+	pcall(wardrobe.stop)
 	if not M.cape then
 		local cape = cape_unit()
 		if cape then pcall(api.world.visible, cape, true) end
@@ -347,8 +399,23 @@ function M.stop()
 	M.sky = "off"
 end
 
+-- Closes Photo Mode as the player asks for it: with a question first, unless that is turned off. The panel
+-- closes itself on Esc, so it opens again, hidden, to keep the game's input held back.
+function M.leave()
+	if not M.active or confirm.on then return end
+	if not settings.get("confirm") or not M.panel or where(M.api) ~= M.place then return M.stop() end
+	if not M.panel:is_open() and M.panel:open(M.tab or 1) == false then return M.stop() end
+	M.set_looking(false)
+	poser.drag = nil
+	M.panel:hide(true)
+	confirm.open(function(id)
+		if id == "leave" then return M.stop() end
+		M.panel:hide(M.controls_hidden == true)
+	end)
+end
+
 function M.toggle()
-	if M.active then M.stop() else M.start() end
+	if M.active then M.leave() else M.start() end
 end
 
 -- The Helldiver's chest, or nil.
@@ -451,9 +518,18 @@ function M.frame(dt)
 	-- part from theirs (Obsidian API keeps a stopped game stopped until the screen changes).
 	if M.alone and not api.game.alone() then
 		M.alone, M.settling = false, false
+		-- Posing is for a game nobody else is in.
+		poser.stop()
+		wardrobe.stop()
 		pcall(api.world.time_scale, 1)
 		toast("A player joined: the game keeps running.")
 		if M.panel and type(M.panel.refresh) == "function" then pcall(M.panel.refresh, M.panel) end
+	end
+	if M.panel and M.panel:is_open() and type(M.panel.tab_number) == "function" then M.tab = M.panel:tab_number() end
+	M.look_wait = (M.look_wait or 0) - dt
+	if M.look_wait <= 0 then
+		M.look_wait = 0.5
+		M.find_helldivers()
 	end
 	local input = M.read_input(dt)
 	local c = M.cam
@@ -514,7 +590,7 @@ function M.frame(dt)
 		if chest then focus = math.max(0.5, camera.depth_of(pose, chest)) end
 	end
 	look.apply(api, focus)
-	helldiver.apply(api)
+	wardrobe.tick()
 	M.settle_pose(dt)
 	if settings.get("music") and not M.music_started then
 		M.music_time = M.music_time + dt
@@ -527,13 +603,28 @@ function M.frame(dt)
 	music.tick(dt)
 	-- The left mouse button in the picture: the lights' markers and handles, and focus by double click.
 	local m = M.mouse_now
-	if m and not M.controls_hidden then
-		gizmo.input({ lights = lights, pose = pose, dt = dt, to_screen = api.world.to_screen,
+	if confirm.on then
+		confirm.input(m and { x = m.cursor.x, y = m.cursor.y, pressed = m.left_pressed }, dt)
+	elseif m and not M.controls_hidden and not api.capture.busy() then
+		if M.posing() and poser.input({ pose = pose, dt = dt, to_screen = api.world.to_screen, slow = input.slow,
+			screen_h = select(2, g("Application").resolution()), over_panel = M.panel and M.panel:under_mouse(),
+			mouse = { x = m.cursor.x, y = m.cursor.y, held = m.left, pressed = m.left_pressed, wheel = m.wheel > 0 and 1 or m.wheel < 0 and -1 or 0 } }) then return end
+		gizmo.input({ lights = M.posing() and { list = {} } or lights, pose = pose, dt = dt, to_screen = api.world.to_screen,
 			screen_h = select(2, g("Application").resolution()),
 			over_panel = M.panel and M.panel:under_mouse(),
 			mouse = { x = m.cursor.x, y = m.cursor.y, held = m.left, pressed = m.left_pressed },
 			on_focus = M.focus_at_cursor })
 	end
+end
+
+-- Whether the handles for posing are up: on the Pose tab.
+function M.posing() return M.alone and M.POSE_TAB ~= nil and M.tab == M.POSE_TAB and poser.current ~= nil end
+
+-- Lets a posed Helldiver's cape hang on its own while the game runs for a moment, then holds it again.
+M.CAPE_TIME = 1.5
+function M.drop_cape()
+	if not poser.loosen_cape(true) then return "No Helldiver to pose." end
+	helldiver.settle = math.max(helldiver.settle, M.CAPE_TIME)
 end
 
 -- A pose blends in while the game runs for a moment, then the game stops again at the speed picked.
@@ -546,13 +637,21 @@ function M.settle_pose(dt)
 	helldiver.settle = helldiver.settle - dt
 	if helldiver.settle <= 0 then
 		M.settling = false
+		if poser.current and poser.current.loose then poser.loosen_cape(false) end
 		if M.alone then M.api.world.time_scale(settings.get("time")) end
 	end
 end
 
 -- Sends a pose. Answers a line for the panel when it didn't go. (M.pose is the camera's pose.)
 function M.set_pose(id)
-	local ok, why = helldiver.pose(id)
+	local unit = M.subject()
+	-- Parts posed by hand would hide the animation: they go back first, as one step to undo.
+	local s = poser.current
+	if s and next(s.data.bones) then
+		poser.note()
+		s.data.bones, s.curls = {}, nil
+	end
+	local ok, why = helldiver.pose(id, unit)
 	if ok then return nil end
 	if why == "no_helldiver" then return "No Helldiver to pose." end
 	return "The Helldiver can't take that pose here."
@@ -580,8 +679,9 @@ end
 -- What the overlay draws this frame.
 function M.view()
 	local guide = nil
-	if settings.get("guide") and not M.controls_hidden then
+	if settings.get("guide") and not M.controls_hidden and not confirm.on then
 		local iso = M.cam and M.cam.mode == "isometric"
+		local posing = M.posing()
 		guide = {
 			{ keys = { "W", "A", "S", "D" }, label = "Move" },
 			{ keys = { "Q", "E" }, label = iso and "Turn" or "Down / up" },
@@ -589,9 +689,10 @@ function M.view()
 			{ keys = { "RMB" }, label = "Look" },
 			{ keys = { "Wheel" }, label = M.cam and M.cam.mode == "free" and "Zoom lens" or "Distance" },
 			{ keys = { "Z", "C" }, label = "Roll" },
-			{ keys = { "LMB x2" }, label = "Focus" },
+			posing and { keys = { "LMB" }, label = "Pose" } or { keys = { "LMB x2" }, label = "Focus" },
 			{ keys = { "P" }, label = "Take photo" }, { keys = { "H" }, label = "Hide controls" }, { keys = { "F7" }, label = "Exit" },
 		}
+		if posing then table.insert(guide, 9, { keys = { "U" }, label = "Undo" }) end
 	end
 	-- The color overlay and grain would cover the backdrop too.
 	local solid = backdrop.color ~= nil
@@ -603,7 +704,7 @@ function M.view()
 		film = film,
 		tint = look.color(look.get("tint_color")), tint_amount = not solid and look.state.tint or 0, aspect = settings.get("aspect"), bars = settings.get("bars"),
 		grid = settings.get("grid"), caption = M.caption, caption_place = M.caption_place, caption_size = M.caption_size, guide = guide,
-		capturing = M.api.capture.busy(), markers = not M.controls_hidden and { lights = lights, pose = M.pose, to_screen = M.api.world.to_screen } or nil,
+		capturing = M.api.capture.busy(), markers = not M.controls_hidden and not confirm.on and { lights = M.posing() and { list = {} } or lights, posing = M.posing(), pose = M.pose, to_screen = M.api.world.to_screen } or nil,
 	}
 end
 

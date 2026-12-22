@@ -2,6 +2,15 @@
 
 New, changed, fixed or removed features, one line each, brief and direct. The section for a release becomes the release notes.
 
+## Next
+
+- New: added a Pose tab for posing the Helldiver by hand, with nobody else in the lobby. Drag the handles on the body to move the hands, feet, elbows, knees, hips, chest, head and cape, and drag the rings or use the sliders to turn a part. It has finger shapes, mirroring, undo (U), saved poses and pose files.
+- New: bots can be posed too, by clicking the bot's name in the picture.
+- New: added equipment to the Helldiver tab. Any helmet, armor, cape, body type and weapon from the game or installed mods can be shown on the Helldiver or a bot, owned or not, until Photo Mode closes.
+- New: Photo Mode asks before closing. The question can be turned off on the Settings tab.
+- Changed: the game's animations and the Helldiver's size, place and turn moved to the Pose tab.
+- Fixed: the cape follows the Helldiver's size, place and turn while the game is stopped.
+
 ## 1.7.0
 
 - New: added a solid backdrop to the Light tab. It hides the level behind one flat color (green, blue, magenta, white, grey or black), for pictures to cut out.

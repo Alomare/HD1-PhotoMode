@@ -87,6 +87,9 @@ M.scene = join({ 0.5, 1.5, 6, 10.5, 11.5, 1.5 }, { 7, 1.5, 11.2, 7.6, 15.5, 1.5 
 -- A Helldiver: a helmet over shoulders.
 M.helldiver = join(disc(8, 11.6, 3.6, 12), { 1.6, 0.8, 14.4, 0.8, 12.6, 6.6, 3.4, 6.6 })
 
+-- A figure with one arm up, for posing.
+M.pose = join(disc(8, 13.2, 2.2, 10), line(8, 10.8, 8, 5.6, 2), line(8, 9.8, 3, 12.6, 1.7), line(8, 9.8, 12.6, 6.6, 1.7), line(8, 6, 4.4, 0.8, 1.8), line(8, 6, 11.6, 0.8, 1.8))
+
 -- Crop marks at the corners of a frame.
 M.frame = join(line(1.5, 1.5, 6, 1.5, 1.6), line(2.3, 1.5, 2.3, 6, 1.6), line(10, 1.5, 14.5, 1.5, 1.6), line(13.7, 1.5, 13.7, 6, 1.6),
 	line(1.5, 14.5, 6, 14.5, 1.6), line(2.3, 14.5, 2.3, 10, 1.6), line(10, 14.5, 14.5, 14.5, 1.6), line(13.7, 14.5, 13.7, 10, 1.6), disc(8, 8, 1.1, 8))
@@ -115,7 +118,7 @@ M.settings = (function()
 end)()
 
 -- Where the API can't draw shapes, the nearest glyph.
-M.GLYPH = { camera = "weapons", lens = "search", look = "editor", light = "world", scene = "mission", helldiver = "player",
+M.GLYPH = { camera = "weapons", lens = "search", look = "editor", light = "world", scene = "mission", helldiver = "player", pose = "player",
 	frame = "page", save = "run", film = "page", settings = "editor" }
 
 -- What a tab gives the API: the shapes, or with an older API the glyph.

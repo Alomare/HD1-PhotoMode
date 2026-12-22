@@ -12,6 +12,10 @@ local session = obsidian.module("src/session")
 local icons = obsidian.module("src/icons")
 local helldiver = obsidian.module("src/helldiver")
 local music = obsidian.module("src/music")
+local pose = obsidian.module("src/pose")
+local poser = obsidian.module("src/poser")
+local poses = obsidian.module("src/poses")
+local wardrobe = obsidian.module("src/wardrobe")
 
 local M = {}
 
@@ -283,69 +287,241 @@ local function reset_light()
 end
 
 local function alone_only()
-	return session.alone, "Only with nobody else in the lobby. A running game moves the Helldiver back."
+	return session.alone, "Only with nobody else in the lobby."
 end
 
-local function hd(k, extra)
-	local opts = { get = function() return helldiver.get(k) end, set = function(v) helldiver.set(k, v) end, default = helldiver.DEFAULTS[k], enabled = alone_only }
-	for key, v in pairs(extra or {}) do opts[key] = v end
-	return opts
+-- Who the Helldiver and Pose tabs work on, once there's more than the player.
+local function subject_row(page)
+	if #poser.order < 2 then return end
+	local list = {}
+	for i, s in ipairs(poser.order) do list[i] = { id = i, label = s.name } end
+	page:choice("Helldiver", { choices = list,
+		get = function() for i, s in ipairs(poser.order) do if s == poser.current then return i end end return 1 end,
+		set = function(i) if poser.order[i] then poser.pick(poser.order[i].unit) end page:refresh() end,
+		help = "The Helldiver to pose and dress: the player or a bot. A click on a name in the picture does the same." })
 end
 
 local PART_HELP = {
-	helmet = "The helmet.", armour = "The heavy armour plates worn over the body, where the Helldiver has them.", boots = "The all-terrain boots, where the Helldiver wears them.",
+	helmet = "The helmet.", armour = "The heavy armor plates worn over the body, where the Helldiver has them.", boots = "The all-terrain boots, where the Helldiver wears them.",
 	weapon = "The weapon in the Helldiver's hands, which stays in the hands in every pose.",
 	holstered = "The weapons the Helldiver carries but isn't holding.", pack = "A backpack, such as a shield generator or a jump pack.",
 }
+local SLOT_HELP = {
+	helmet = "Every helmet in the game and from installed mods, owned or not. The Helldiver's equipment comes back when Photo Mode closes.",
+	body = "Every armor in the game and from installed mods, owned or not.",
+	cape = "Every cape in the game and from installed mods, owned or not.",
+	gender = "The body under the armor.",
+}
+
+local function slot_row(page, slot)
+	local unit = session.subject()
+	page:choice(slot.label, { choices = wardrobe.list(slot.id, unit), get = function() return wardrobe.get(unit, slot.id) end,
+		set = function(v) wardrobe.set(unit, slot.id, v) end, default = wardrobe.default(unit, slot.id), enabled = alone_only, help = SLOT_HELP[slot.id] })
+end
+
+-- A page with every item of a list, to pick without stepping through them.
+local function list_page(label, list, get, set, help)
+	return label, function(page)
+		for _, item in ipairs(list()) do
+			page:action(function() return (get() == item.id and "> " or "") .. item.label end, function() set(item.id) end, { help = help })
+		end
+	end, { help = help, enabled = alone_only }
+end
 
 local function helldiver_tab(page)
+	subject_row(page)
+	local unit = session.subject()
+	page:header("Equipment")
+	for _, slot in ipairs(wardrobe.SLOTS) do slot_row(page, slot) end
+	local weapons = { { id = "own", label = "As carried" } }
+	for _, w in ipairs(wardrobe.weapons()) do weapons[#weapons + 1] = w end
+	page:choice("Weapon in hand", { choices = weapons, get = function() return wardrobe.weapon(unit) end,
+		set = function(v) if not wardrobe.hold(unit, v, helldiver.part_shown("weapon")) then return "Not available here." end end,
+		default = "own", enabled = alone_only, help = "Any weapon in the game, drawn in the right hand in place of the one carried." })
+	for _, slot in ipairs(wardrobe.SLOTS) do
+		if slot.id ~= "gender" then
+			page:page(list_page("All " .. ({ helmet = "helmets", body = "armor", cape = "capes" })[slot.id], function() return wardrobe.list(slot.id, unit) end,
+				function() return wardrobe.get(unit, slot.id) end, function(v) wardrobe.set(unit, slot.id, v) end, "Shows it on the Helldiver."))
+		end
+	end
+	page:page(list_page("All weapons", function() return weapons end, function() return wardrobe.weapon(unit) end,
+		function(v) wardrobe.hold(unit, v, helldiver.part_shown("weapon")) end, "Puts it in the Helldiver's right hand."))
+	if wardrobe.colors then
+		page:header("Color sets")
+		local sets = wardrobe.color_choices()
+		page:choice("All colors", { choices = sets, enabled = alone_only, default = "worn",
+			get = function()
+				local v = wardrobe.color(unit, "helmet")
+				for _, p in ipairs(wardrobe.PAINTED) do if wardrobe.color(unit, p.id) ~= v then return "worn" end end
+				return v
+			end,
+			set = function(v) for _, p in ipairs(wardrobe.PAINTED) do wardrobe.set_color(unit, p.id, v) end end,
+			help = "One color set on the helmet, armor, cape and weapon. None shows the colors each item comes with." })
+		for _, p in ipairs(wardrobe.PAINTED) do
+			page:choice(p.label, { choices = sets, enabled = alone_only, default = "worn", get = function() return wardrobe.color(unit, p.id) end,
+				set = function(v) wardrobe.set_color(unit, p.id, v) end, help = "Every color set, owned or not. None shows the colors the item comes with." })
+		end
+	end
+	page:header("Visibility")
 	page:choice("Helldivers", { choices = { { id = "shown", label = "Shown" }, { id = "mine", label = "Hide player" }, { id = "all", label = "Hide all" } },
 		get = function() return session.helldivers end, set = function(v) session.set_helldivers(v) end, default = "shown",
-		help = "Hides the player's Helldiver or every Helldiver, armour and weapons included." })
-	page:header("Parts")
+		help = "Hides the player's Helldiver or every Helldiver, armor and weapons included." })
 	page:toggle("Cape", { get = function() return session.cape ~= false end, set = function(v) session.set_cape(v) end, default = true,
-		help = "The cape is cloth and doesn't follow the Size, Turn or place changes below while the game is stopped. Hiding it avoids a stretched cape." })
+		help = "The player's cape." })
 	for _, part in ipairs(helldiver.PARTS) do
 		page:toggle(part.label, { get = function() return helldiver.part_shown(part.id) end, default = true,
 			set = function(v)
 				if not helldiver.set_part(session.api, part.id, v) then return "This Helldiver has none." end
 			end,
 			enabled = function()
+				if part.id == "weapon" and wardrobe.weapon(helldiver.unit) ~= "own" then return false, "Another weapon is in the hand." end
 				return #helldiver.part_units(session.api, helldiver.unit, part.id) > 0, "This Helldiver has none."
 			end, help = PART_HELP[part.id] })
 	end
-	page:header("Pose")
-	local poses = {}
-	for _, p in ipairs(helldiver.poses(helldiver.unit)) do poses[#poses + 1] = { id = p.id, label = p.label } end
-	page:choice("Pose", { choices = poses, get = function() return helldiver.get("pose") end,
-		set = function(v) return session.set_pose(v) end, default = "game",
-		help = "One of the game's Helldiver animations. The game runs for the pose time to blend it in, then stops again. As it was ends the pose." })
-	page:slider("Pose time", { min = 0.1, max = 3, step = 0.1, format = "%.1f s", default = helldiver.DEFAULTS.pose_time,
-		get = function() return helldiver.get("pose_time") end, set = function(v) helldiver.set("pose_time", v) end,
-		help = "How long the game runs after a pose is picked, which decides the moment of the animation it stops on." })
-	page:action("Play pose again", function() return session.set_pose(helldiver.get("pose")) end,
-		{ help = "Restarts the pose and runs it for the pose time." })
-	page:header("Size and place")
-	page:slider("Size", hd("scale", { min = 0.25, max = 3, step = 0.05, format = percent, help = "Size of the Helldiver, armour and weapons included." }))
-	page:slider("Move sideways", hd("side", { min = -5, max = 5, step = 0.1, format = "%.1f m", help = "Moves the Helldiver right, or left below 0." }))
-	page:slider("Move forward", hd("forward", { min = -5, max = 5, step = 0.1, format = "%.1f m", help = "Moves the Helldiver forward, or back below 0." }))
-	page:slider("Raise", hd("up", { min = -2, max = 5, step = 0.05, format = "%.2f m", help = "Lifts the Helldiver off the ground, or sinks it below 0." }))
-	page:slider("Turn", hd("turn", { min = -180, max = 180, step = 5, format = "%d deg", help = "Turns the Helldiver on the spot." }))
 end
 
 local function reset_helldiver()
-	session.set_pose("game")
+	wardrobe.stop()
 	for _, part in ipairs(helldiver.PARTS) do
 		if not helldiver.part_shown(part.id) then helldiver.set_part(session.api, part.id, true) end
 	end
-	local pose_time = helldiver.get("pose_time")
-	for k, v in pairs(helldiver.DEFAULTS) do
-		if k ~= "pose" and k ~= "pose_time" then helldiver.set(k, v) end
-	end
-	helldiver.set("pose_time", pose_time)
 	session.set_helldivers("shown")
 	session.set_cape(true)
+	if M.panel then M.panel:refresh() end
 	return "Helldiver reset"
+end
+
+local function degrees(v) return string.format("%d deg", v >= 0 and v + 0.5 or v - 0.5) end
+
+local function root_row(page, label, k, extra)
+	local opts = { get = function() return poser.root_value(k) end, set = function(v) poser.set_root(k, v) end, default = k == "size" and 1 or 0, enabled = alone_only }
+	for key, v in pairs(extra) do opts[key] = v end
+	page:slider(label, opts)
+end
+
+local TURN_HELP = {
+	place = { "Tips the Helldiver forward or back.", "Tips the Helldiver to a side.", "Turns the Helldiver on the spot." },
+	other = { "Bends the part forward or back. The red ring does the same.", "Swings the part to a side. The green ring does the same.", "Turns the part on the spot. The blue ring does the same." },
+}
+
+local function part_rows(page)
+	local parts = { { id = "none", label = "None" } }
+	for _, n in ipairs(poser.NODES) do parts[#parts + 1] = { id = n.id, label = n.label } end
+	page:choice("Part", { choices = parts, get = function() local n = poser.selected() return n and n.id or "none" end,
+		set = function(v) poser.select(v ~= "none" and v or nil) page:refresh() end, enabled = alone_only,
+		help = "The part the rows below change. A click on a handle picks it too." })
+	local node = poser.selected()
+	if not node then return end
+	local place = node.kind == "place"
+	if place then
+		root_row(page, "Move sideways", 1, { min = -5, max = 5, step = 0.05, format = "%.2f m", help = "Moves the Helldiver right, or left below 0." })
+		root_row(page, "Move forward", 2, { min = -5, max = 5, step = 0.05, format = "%.2f m", help = "Moves the Helldiver forward, or back below 0." })
+		root_row(page, "Raise", 3, { min = -2, max = 5, step = 0.05, format = "%.2f m", help = "Lifts the Helldiver off the ground, or sinks it below 0." })
+		root_row(page, "Size", "size", { min = 0.25, max = 3, step = 0.05, format = percent, help = "Size of the Helldiver, armor and weapons included." })
+	end
+	for _, i in ipairs(place and { 3, 1, 2 } or { 1, 2, 3 }) do
+		page:slider(place and ({ "Tilt forward", "Tilt sideways", "Turn" })[i] or poser.AXES[i].label, { min = i == 2 and -90 or -180, max = i == 2 and 90 or 180, step = 1, format = degrees, default = 0,
+			enabled = alone_only, get = function() return poser.values(node)[i] end, set = function(v) poser.set_value(node, i, v) end,
+			help = (place and TURN_HELP.place or TURN_HELP.other)[i] })
+	end
+	page:action("Reset part", function() poser.reset_part() page:refresh() end, { enabled = alone_only, help = "Gives the part back to the game's animation." })
+end
+
+local function hand_rows(page)
+	for _, side in ipairs({ { "l_", "Left" }, { "r_", "Right" } }) do
+		local list = {}
+		for i, h in ipairs(poser.HANDS) do list[i] = { id = h.id, label = h.label } end
+		if poser.hand_value(side[1]) == "custom" then list[#list + 1] = { id = "custom", label = "Custom" } end
+		page:choice(side[2] .. " fingers", { choices = list, default = "game", enabled = alone_only, get = function() return poser.hand_value(side[1]) end,
+			set = function(v) if v ~= "custom" then poser.set_hand(side[1], v) end end, help = "The shape of the hand." })
+	end
+	page:page("Finger by finger", function(sub)
+		for _, side in ipairs({ { "l_", "Left hand" }, { "r_", "Right hand" } }) do
+			sub:header(side[2])
+			for _, f in ipairs(poser.FINGERS) do
+				sub:slider(f.label, { min = -0.2, max = 1.1, step = 0.05, format = percent, enabled = alone_only, get = function() return poser.curl_value(side[1], f.id) end,
+					set = function(v) poser.set_curl(side[1], f.id, v) end, help = "How far the finger is closed." })
+			end
+		end
+	end, { help = "One slider for each finger.", enabled = alone_only })
+end
+
+local function load_pose(data)
+	if not data then return "Not a pose." end
+	if not poser.load(data) then return "No Helldiver to pose." end
+end
+
+local function saved_rows(page)
+	page:header("Saved poses")
+	page:input("Save pose", function(name)
+		if not poser.current then return "No Helldiver to pose." end
+		local kept = poses.save(name, pose.capture(poser.current.unit))
+		page:refresh()
+		return kept and ("Saved " .. kept) or "The pose needs a name."
+	end, { enabled = alone_only, help = "Keeps the whole pose under a name for the next time." })
+	page:action("Neutral", function() return load_pose(poses.neutral()) end, { enabled = alone_only, help = "Standing straight with the arms down, as a start for a pose." })
+	for _, name in ipairs(poses.names()) do
+		page:page(name, function(sub)
+			sub:action("Use pose", function() return load_pose(poses.load(name)) end, { enabled = alone_only, help = "Puts the Helldiver in this pose." })
+			sub:action("Write to a file", function()
+				local file = poses.export(session.folder(), name, poses.load(name))
+				return file and ("Saved " .. file) or "The file wasn't saved."
+			end, { help = "Writes the pose to the photo folder as a Lua file, to share or to use in a mod." })
+			sub:action("Delete pose", function() poses.remove(name) return "Deleted " .. name end, { help = "Removes this pose from the list." })
+		end, { help = "Use, share or delete this pose." })
+	end
+	page:input("Read from a file", function(name)
+		local data = poses.import(session.folder(), name)
+		if not data then return "No pose with that name in the photo folder." end
+		return load_pose(data)
+	end, { enabled = alone_only, help = "The name of a pose file in the photo folder." })
+end
+
+local function pose_tab(page)
+	if not session.alone then
+		page:label("Only with nobody else in the lobby.")
+		return
+	end
+	subject_row(page)
+	page:choice("Handles", { choices = { { id = "body", label = "Body" }, { id = "cape", label = "Cape" }, { id = "off", label = "Off" } }, default = "body",
+		get = function() return poser.handles end, set = function(v) poser.handles = v end,
+		help = "Drag a handle to move the part, with the wheel to push it nearer or farther. Drag a ring to turn the part. Alt moves slower." })
+	page:toggle("Feet stay in place", { get = function() return poser.feet end, set = function(v) poser.feet = v end, default = true,
+		help = "Bends the legs to keep the feet where they stand while the hips move." })
+	page:action("Undo", function() if not poser.undo() then return "Nothing to undo." end page:refresh() end, { help = "Takes back the last change to this Helldiver's pose." })
+	page:action("Redo", function() if not poser.redo() then return "Nothing to redo." end page:refresh() end, { help = "Makes the last change taken back again." })
+	page:header("Part")
+	part_rows(page)
+	page:header("Hands")
+	hand_rows(page)
+	page:header("Whole pose")
+	page:action("Let the cape hang", function() return session.drop_cape() end, { help = "Runs the game for a moment so the cape falls the way it would in this pose." })
+	page:page("Mirror", function(sub)
+		sub:action("Flip the pose", function() poser.mirror() end, { help = "Swaps left and right." })
+		sub:action("Left side to the right", function() poser.mirror("l") end, { help = "Copies the left arm and leg to the right." })
+		sub:action("Right side to the left", function() poser.mirror("r") end, { help = "Copies the right arm and leg to the left." })
+	end, { help = "Flips the pose or copies one side to the other." })
+	page:header("Animation")
+	local anims = {}
+	for _, p in ipairs(helldiver.poses(session.subject())) do anims[#anims + 1] = { id = p.id, label = p.label } end
+	page:choice("Animation", { choices = anims, get = function() return helldiver.pose_of(session.subject()) end,
+		set = function(v) return session.set_pose(v) end, default = "game", enabled = alone_only,
+		help = "One of the game's Helldiver animations, as a start for a pose. The game runs for the pose time to blend it in, then stops again. Parts posed by hand go back." })
+	page:slider("Pose time", { min = 0.1, max = 3, step = 0.1, format = "%.1f s", default = helldiver.DEFAULTS.pose_time,
+		get = function() return helldiver.get("pose_time") end, set = function(v) helldiver.set("pose_time", v) end,
+		help = "How long the game runs after an animation is picked, which decides the moment it stops on." })
+	page:action("Play again", function() return session.set_pose(helldiver.pose_of(session.subject())) end,
+		{ enabled = alone_only, help = "Restarts the animation and runs it for the pose time." })
+	saved_rows(page)
+end
+
+local function reset_pose()
+	poser.reset_all()
+	poser.handles, poser.feet = "body", true
+	helldiver.set("pose_time", helldiver.DEFAULTS.pose_time)
+	if helldiver.pose_of(session.subject()) ~= "game" then session.set_pose("game") end
+	if M.panel then M.panel:refresh() end
+	return "Pose reset"
 end
 
 local function capture_tab(page)
@@ -391,6 +567,7 @@ local function settings_tab(page)
 		help = "How far below the track's full level the mission music plays. On the ship, the ship's music plays at the game's level." }))
 	page:header("Screen")
 	page:toggle("Controls overlay", kept("guide", { help = "The camera keys at the bottom left. Left out of photos." }))
+	page:toggle("Ask before leaving", kept("confirm", { help = "Asks before Photo Mode closes, as poses, equipment, lights and picture settings are lost." }))
 	page:slider("Panel opacity", { min = 0.1, max = 1, step = 0.05, format = percent,
 		get = function() return panel_call("opacity") or M.OPACITY end, set = function(v) panel_call("set_opacity", v) end, default = M.OPACITY,
 		help = "Opacity of the panel background. Rows and text stay solid." })
@@ -402,19 +579,19 @@ local function settings_tab(page)
 end
 
 local function reset_settings()
-	settings.reset_keys({ "music", "music_db", "guide" })
+	settings.reset_keys({ "music", "music_db", "guide", "confirm" })
 	music.set_db(settings.get("music_db"))
 	panel_call("set_opacity", M.OPACITY)
 	panel_call("set_scale", 1)
 	return "Settings reset"
 end
 
-M.RESETS = { camera = reset_camera, lens = reset_lens, look = reset_look, light = reset_light, helldiver = reset_helldiver,
+M.RESETS = { camera = reset_camera, lens = reset_lens, look = reset_look, light = reset_light, helldiver = reset_helldiver, pose = reset_pose,
 	capture = reset_capture, settings = reset_settings }
 
 -- Every setting back to the default, from the button in the panel's title bar. Lights stay.
 function M.reset_all()
-	for _, id in ipairs({ "camera", "lens", "look", "light", "helldiver", "capture", "settings" }) do M.RESETS[id]() end
+	for _, id in ipairs({ "camera", "lens", "look", "light", "helldiver", "pose", "capture", "settings" }) do M.RESETS[id]() end
 	settings.reset()
 	if M.panel then M.panel:refresh() end
 	return "All settings reset"
@@ -438,17 +615,20 @@ function M.make(api)
 		headings = true,
 		guide = { { keys = { "P" }, label = "Take photo" }, { keys = { "H" }, label = "Hide" } },
 		buttons = { { glyph = "reset", help = "Resets every setting on every tab. Placed lights stay.", run = M.reset_all } },
-		on_close = function() session.stop() end,
+		on_close = function() session.leave() end,
 		tabs = {
 			tab("Camera", "camera", camera_tab, "camera"),
 			tab("Lens", "lens", lens_tab, "lens"),
 			tab("Look", "look", look_tab, "look"),
 			tab("Light", "light", light_tab, "light"),
 			tab("Helldiver", "helldiver", helldiver_tab, "helldiver"),
+			tab("Pose", "pose", pose_tab, "pose"),
 			tab("Capture", "frame", capture_tab, "capture"),
 			tab("Settings", "settings", settings_tab, "settings"),
 		},
 	})
+	session.POSE_TAB = 6
+	poser.on_change = function() if session.tab == session.POSE_TAB then panel_call("refresh") end end
 	return M.panel
 end
 

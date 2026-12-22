@@ -232,6 +232,14 @@ function M.draw(view, dt)
 			obsidian.log("photo mode: markers: " .. tostring(err))
 		end
 	end
+	if view.markers and view.markers.posing and not view.capturing then
+		local ok, err = pcall(obsidian.module("src/poser").draw, kit, { pose = view.markers.pose, to_screen = view.markers.to_screen, scale = s })
+		if not ok and not M.poser_failed then
+			M.poser_failed = true
+			obsidian.log("photo mode: handles: " .. tostring(err))
+		end
+	end
+	if not view.capturing then obsidian.module("src/confirm").draw(kit, w, h) end
 	if view.guide and not view.capturing then M.draw_guide(kit, view.guide, s) end
 	if M.flash > 0 then
 		M.flash = math.max(0, M.flash - (dt or 0))

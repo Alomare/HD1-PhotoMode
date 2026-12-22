@@ -1,54 +1,6 @@
--- The Helldiver's size, place and turn, the film effects and the tab icons, without the game.
+-- The game's animations as poses, the parts of a Helldiver, the film effects and the tab icons, without the game.
 local T = {}
 local function test(name, fn) T[#T + 1] = { name, fn } end
-
-local function base(angle)
-	return { pos = { x = 10, y = 20, z = 1 }, angle = angle, scale = { x = 1, y = 1, z = 1 } }
-end
-
-local function state(t)
-	local h = obsidian.module("src/helldiver")
-	local s = {}
-	for k, v in pairs(h.DEFAULTS) do s[k] = v end
-	for k, v in pairs(t or {}) do s[k] = v end
-	return s
-end
-
-test("the_defaults_leave_the_helldiver_where_it_stood", function()
-	local h = obsidian.module("src/helldiver")
-	local t = h.target(base(30), state())
-	near(t.pos.x, 10)
-	near(t.pos.y, 20)
-	near(t.pos.z, 1)
-	near(t.angle, 30)
-	near(t.scale.x, 1)
-end)
-
-test("forward_and_sideways_follow_the_way_the_helldiver_faces", function()
-	local h = obsidian.module("src/helldiver")
-	-- Turned 90 degrees to the left, forward (+y) points along -x and the right (+x) along +y.
-	local t = h.target(base(90), state({ forward = 2, side = 1, up = 0.5 }))
-	near(t.pos.x, 10 - 2, "forward along -x", 1e-9)
-	near(t.pos.y, 20 + 1, "the right along +y", 1e-9)
-	near(t.pos.z, 1.5)
-end)
-
-test("a_turn_adds_to_the_helldivers_own_and_size_scales_every_axis", function()
-	local h = obsidian.module("src/helldiver")
-	local t = h.target(base(30), state({ turn = 60, scale = 2 }))
-	near(t.angle, 90, "30 + 60 degrees", 1e-9)
-	near(t.scale.x, 2)
-	near(t.scale.z, 2)
-end)
-
-test("moved_is_false_at_the_defaults", function()
-	local h = obsidian.module("src/helldiver")
-	h.reset()
-	eq(h.moved(), false)
-	h.set("up", 0.2)
-	eq(h.moved(), true)
-	h.reset()
-end)
 
 test("poses_leave_out_events_the_unit_lacks", function()
 	local h = obsidian.module("src/helldiver")
@@ -169,6 +121,11 @@ test("a_pose_goes_through_the_api_and_as_it_was_ends_it", function()
 	helldiver.pose("game")
 	eq(sent[2], "end", "As it was ends the pose")
 	eq(helldiver.settle > 0, true, "and lets the game run to clear it")
+	eq(helldiver.pose_of("unit"), "game")
+	-- A bot has an animation of its own.
+	helldiver.pose("salute", "bot")
+	eq(helldiver.pose_of("bot"), "salute")
+	eq(helldiver.pose_of("unit"), "game", "the player keeps the one it had")
 	helldiver.unit, helldiver.api = nil, nil
 end)
 

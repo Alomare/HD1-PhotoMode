@@ -320,4 +320,47 @@ test("on_the_ship_photo_mode_opens_and_leaves_out_what_needs_a_mission", functio
 	eq(resumed, 1, "the ship's own music comes back")
 end)
 
+test("leaving_asks_first_and_staying_keeps_everything", function()
+	local session, rec = setup()
+	local confirm = obsidian.module("src/confirm")
+	local hidden = nil
+	function session.panel:close() self.is = false session.leave() end
+	function session.panel:hide(on) hidden = on end
+	session.start()
+	session.panel:close() -- Esc or the close button
+	eq(session.active, true, "still open")
+	eq(session.panel:is_open(), true, "the panel holds the game's input back")
+	eq(hidden, true, "out of sight behind the question")
+	eq(confirm.on, true)
+	session.toggle()
+	eq(session.active, true, "the key asks nothing twice")
+	session.frame(0.016)
+	eq(session.view().guide, nil, "nothing else on screen")
+	confirm.answer("stay")
+	confirm.close()
+	eq(hidden, false)
+	session.toggle()
+	confirm.answer("leave")
+	eq(session.active, false)
+	eq(rec.taken, false, "closed as ever")
+	eq(confirm.on, false)
+end)
+
+test("leaving_asks_nothing_with_the_setting_off_or_after_the_mission", function()
+	local session = setup()
+	local settings = obsidian.module("src/settings")
+	function session.panel:close() self.is = false session.leave() end
+	function session.panel:hide() end
+	settings.set("confirm", false)
+	session.start()
+	session.toggle()
+	eq(session.active, false, "straight out")
+	settings.set("confirm", true)
+	session.start()
+	session.api.game.in_mission = function() return false end
+	session.panel:close() -- the API closes a panel when the screen changes
+	eq(session.active, false, "nothing to ask when the mission is over")
+	eq(obsidian.module("src/confirm").on, false)
+end)
+
 return T
