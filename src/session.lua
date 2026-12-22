@@ -613,7 +613,8 @@ function M.frame(dt)
 			screen_h = select(2, g("Application").resolution()),
 			over_panel = M.panel and M.panel:under_mouse(),
 			mouse = { x = m.cursor.x, y = m.cursor.y, held = m.left, pressed = m.left_pressed },
-			on_focus = M.focus_at_cursor })
+			-- Clicks belong to the handles while posing.
+			on_focus = not (M.POSE_TAB and M.tab == M.POSE_TAB) and M.focus_at_cursor or nil })
 	end
 end
 

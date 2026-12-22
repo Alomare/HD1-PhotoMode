@@ -1,5 +1,5 @@
 -- What a Helldiver wears and holds for a picture: any helmet, armor, cape and body the game or a mod has,
--- owned or not, any weapon in the hands, and the color sets of Warbonds & Cosmetics where that is
+-- owned or not, any weapon in the hands, and the liveries of Helldivers Expanded where that is
 -- installed. On this machine only, and all of it goes back when Photo Mode closes.
 --
 -- The game draws a Helldiver from this machine's own copy of the look (the customization component's slave
@@ -11,7 +11,7 @@ local M = { api = nil, colors = nil, worn = {} }
 M.SLOTS = {
 	{ id = "helmet", label = "Helmet" }, { id = "body", label = "Armor" }, { id = "cape", label = "Cape" }, { id = "gender", label = "Body type" },
 }
--- The parts a color set goes on, by Warbonds & Cosmetics' names for them.
+-- The parts a livery goes on, by Helldivers Expanded' names for them.
 M.PAINTED = { { id = "helmet", label = "Helmet colors" }, { id = "armor", label = "Armor colors" }, { id = "cape", label = "Cape colors" }, { id = "primary", label = "Weapon colors" } }
 
 local function g(name) return rawget(_G, name) end
@@ -164,23 +164,23 @@ function M.hold(unit, path, shown)
 	return true
 end
 
--- ---- color sets -----------------------------------------------------------------------------------------
+-- ---- liveries -----------------------------------------------------------------------------------------
 
--- Color sets come from Warbonds & Cosmetics (alomare.warbondscosmetics), through three of its exports:
---   color_sets.list()                          { { id, name, ... }, ... }
---   color_sets.preview(unit, look)             a Helldiver's colors on this machine only, nothing saved or
+-- Liveries come from Helldivers Expanded (alomare.helldiversexpanded), through three of its exports:
+--   liveries.list()                          { { id, name, ... }, ... }
+--   liveries.preview(unit, look)             a Helldiver's colors on this machine only, nothing saved or
 --     sent: look = { helmet = "<id>", armor = false, ... }. false is the item's own colors, a slot left out
 --     stays as worn, and no look ends the preview.
---   color_sets.preview_item(item, unit, slot)  optional: a unit linked to a Helldiver, painted as that slot.
+--   liveries.preview_item(item, unit, slot)  optional: a unit linked to a Helldiver, painted as that slot.
 function M.find_colors()
 	M.colors = nil
-	local ok, lib = pcall(obsidian.import, "alomare.warbondscosmetics")
-	local sets = ok and type(lib) == "table" and lib.color_sets
+	local ok, lib = pcall(obsidian.import, "alomare.helldiversexpanded")
+	local sets = ok and type(lib) == "table" and lib.liveries
 	if type(sets) == "table" and type(sets.list) == "function" and type(sets.preview) == "function" then M.colors = sets end
 	return M.colors ~= nil
 end
 
--- "worn", "none" for the item's own colors, then every color set.
+-- "worn", "none" for the item's own colors, then every livery.
 function M.color_choices()
 	local out = { { id = "worn", label = "As worn" }, { id = "none", label = "None" } }
 	local ok, list = pcall(M.colors.list)
@@ -200,7 +200,7 @@ function M.paint(unit)
 		look[slot] = v ~= "none" and v:match("^set:(.*)$") or false
 	end
 	local ok, err = pcall(M.colors.preview, unit, look)
-	if not ok then obsidian.log("photo mode: color sets: " .. tostring(err)) end
+	if not ok then obsidian.log("photo mode: liveries: " .. tostring(err)) end
 	if r.weapon and type(M.colors.preview_item) == "function" then pcall(M.colors.preview_item, r.weapon.unit, unit, "primary") end
 end
 

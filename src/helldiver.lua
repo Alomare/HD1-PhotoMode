@@ -23,7 +23,7 @@ M.state = {}
 -- Animation events the game's scripts and its animation list have for a Helldiver
 -- (lua/generated/animation_events.lua). A unit without one leaves it out of the list.
 M.POSES = {
-	{ id = "game", label = "As it was" },
+	{ id = "game", label = "Default" },
 	{ id = "idle", label = "Standing", event = "idle" },
 	{ id = "salute", label = "Salute", event = "salute" },
 	{ id = "at_ease", label = "At ease", event = "at_ease" },

@@ -80,15 +80,15 @@ test("a weapon goes in the hand over the real one, and leaves nothing behind", f
 	eq(w.hold(me, "h/missing"), false, "a model that isn't there")
 end)
 
-test("color sets are previewed through the library, and hidden without it", function()
+test("liveries are previewed through the library, and hidden without it", function()
 	local w, me = setup()
 	obsidian.import = function() return nil end
 	eq(w.find_colors(), false)
 	eq(w.colors, nil)
-	obsidian.import = function() return { color_sets = { list = function() return {} end } } end
+	obsidian.import = function() return { liveries = { list = function() return {} end } } end
 	eq(w.find_colors(), false, "a library without the preview")
 	local looks = {}
-	obsidian.import = function() return { color_sets = { list = function() return { { id = "sand", name = "Sand" } } end, preview = function(_, look) looks[#looks + 1] = look or "end" end } } end
+	obsidian.import = function() return { liveries = { list = function() return { { id = "sand", name = "Sand" } } end, preview = function(_, look) looks[#looks + 1] = look or "end" end } } end
 	eq(w.find_colors(), true)
 	eq(w.color_choices()[3].label, "Sand")
 	w.set_color(me, "helmet", "set:sand")

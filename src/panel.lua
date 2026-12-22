@@ -353,7 +353,7 @@ local function helldiver_tab(page)
 	page:page(list_page("All weapons", function() return weapons end, function() return wardrobe.weapon(unit) end,
 		function(v) wardrobe.hold(unit, v, helldiver.part_shown("weapon")) end, "Puts it in the Helldiver's right hand.", alone_with_weapons))
 	if wardrobe.colors then
-		page:header("Color sets")
+		page:header("Liveries")
 		local sets = wardrobe.color_choices()
 		page:choice("All colors", { choices = sets, enabled = alone_only, default = "worn",
 			get = function()
@@ -362,10 +362,10 @@ local function helldiver_tab(page)
 				return v
 			end,
 			set = function(v) for _, p in ipairs(wardrobe.PAINTED) do wardrobe.set_color(unit, p.id, v) end end,
-			help = "One color set on the helmet, armor, cape and weapon. None shows the colors each item comes with." })
+			help = "One livery on the helmet, armor, cape and weapon. None shows the colors each item comes with." })
 		for _, p in ipairs(wardrobe.PAINTED) do
 			page:choice(p.label, { choices = sets, enabled = alone_only, default = "worn", get = function() return wardrobe.color(unit, p.id) end,
-				set = function(v) wardrobe.set_color(unit, p.id, v) end, help = "Every color set, owned or not. None shows the colors the item comes with." })
+				set = function(v) wardrobe.set_color(unit, p.id, v) end, help = "Every livery, owned or not. None shows the colors the item comes with." })
 		end
 	end
 	page:header("Visibility")

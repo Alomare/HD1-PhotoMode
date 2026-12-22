@@ -544,7 +544,7 @@ end
 M.FINGERS = { { id = "thumb_", label = "Thumb" }, { id = "index", label = "Index finger" }, { id = "middle", label = "Middle finger" }, { id = "ring", label = "Ring finger" }, { id = "pinky", label = "Little finger" } }
 -- Each finger's curl, from 0 (straight) to 1 (closed), thumb first.
 M.HANDS = {
-	{ id = "game", label = "As it was" },
+	{ id = "game", label = "Default" },
 	{ id = "open", label = "Open", curl = { 0, 0, 0, 0, 0 } },
 	{ id = "relaxed", label = "Relaxed", curl = { 0.25, 0.25, 0.3, 0.35, 0.4 } },
 	{ id = "grip", label = "Grip", curl = { 0.5, 0.6, 0.65, 0.65, 0.65 } },
@@ -557,14 +557,13 @@ M.CURL = { finger = { -12, 78, -10, 88, -8, 55 }, thumb = { -5, 25, -5, 45, -5, 
 
 local function finger_bone(side, id, i) return side .. "finger_" .. id .. i end
 
--- The direction a finger curls about, at rest: across the knuckles, the way the finger already bends.
+-- The direction a finger curls about, at rest: across the knuckles, so that it closes toward the palm. The fingers are
+-- all but straight at rest: what bend they have doesn't tell which way that is, only the thumb's does.
 local function curl_axis(side, id)
 	local a, b, c = pose.REST[finger_bone(side, id, 1)].p, pose.REST[finger_bone(side, id, 2)].p, pose.REST[finger_bone(side, id, 3)].p
-	local natural = V.dir(V.cross(V.sub(b, a), V.sub(c, b)))
-	if id == "thumb_" then return natural end
-	local across = V.dir(V.sub(pose.REST[finger_bone(side, "index", 1)].p, pose.REST[finger_bone(side, "pinky", 1)].p))
-	if natural and V.dot(across, natural) < 0 then across = { -across[1], -across[2], -across[3] } end
-	return across
+	if id == "thumb_" then return V.dir(V.cross(V.sub(b, a), V.sub(c, b))) end
+	local first, last = pose.REST[finger_bone(side, "index", 1)].p, pose.REST[finger_bone(side, "pinky", 1)].p
+	return V.dir(side == "l_" and V.sub(last, first) or V.sub(first, last))
 end
 
 -- A finger's three rotations for a curl.

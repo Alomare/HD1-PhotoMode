@@ -140,6 +140,21 @@ test("a closed hand brings the fingertips to the palm, on both hands alike", fun
 	eq(poser.hand_value("l_"), "game")
 end)
 
+test("every finger closes toward the palm, never backwards", function()
+	local poser, pose, unit = setup()
+	for _, side in ipairs({ { "l_", 1 }, { "r_", -1 } }) do
+		for _, id in ipairs({ "index", "middle", "ring", "pinky" }) do
+			local tip = side[1] .. "finger_" .. id .. "3"
+			poser.set_hand(side[1], "open") pose.apply()
+			local open = unit.world(tip)
+			poser.set_hand(side[1], "grip") pose.apply()
+			-- With the arms at the sides the palms face the body.
+			local inward = (open[1] - unit.world(tip)[1]) * side[2]
+			eq(inward > 0.01, true, tip .. " went " .. inward)
+		end
+	end
+end)
+
 test("undo, reset and mirror work on the picked Helldiver alone", function()
 	local pose, one = engine()
 	local two = { alive = true, nodes = {} }
