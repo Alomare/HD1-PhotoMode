@@ -8,18 +8,18 @@ local function setup()
 	local master = { helmet = 1, body = 1, cape = 1, gender = 1 }
 	local rec = { parts = {}, spawned = {}, destroyed = 0 }
 	rawset(_G, "CustomizationSettings", {
-		helmet = { { name = "a", unit_path = "h/a" }, { name = "b", unit_path = "h/b" }, { name = "gone", unit_path = "h/missing" } },
+		helmet = { { name = "a", unit_path = "h/a" }, { name = "b", unit_path = "h/b" }, { name = "gone" } },
 		body = { { name = "x", male = { unit_path = "b/xm" }, female = { unit_path = "b/xf" } }, { name = "y", male = { unit_path = "b/ym" }, female = { unit_path = "b/yf" } } },
-		cape = { { name = "c", unit_path = "c/c" } }, gender = { { name = "male" }, { name = "female" } },
+		cape = { { name = "c", unit_path = "c/c" }, { name = "scarf", unit_path = "tutorial/unit/scarf" } }, gender = { { name = "male" }, { name = "female" } },
 	})
 	rawset(_G, "LoadoutSettings", { primary_weapon = { { name = "rifle", unit_path = "w/rifle" }, { name = "paid", unit_path = "w/paid" } }, sidearm_weapon = { { name = "pistol", unit_path = "w/pistol" } }, stratagems = {} })
 	rawset(_G, "LuaSettingsManager", {})
-	rawset(_G, "Application", { can_get = function(_, path) return path ~= "h/missing" end, resolution = function() return 1920, 1080 end })
+	rawset(_G, "Application", { resolution = function() return 1920, 1080 end })
 	rawset(_G, "Unit", { alive = function(u) return not u.dead end, has_node = function() return true end, node = function() return 5 end })
 	rawset(_G, "World", { spawn_unit = function(_, path) local u = { path = path } rec.spawned[#rec.spawned + 1] = u return u end,
 		link_unit = function(_, u, _, parent, node) u.parent, u.node = parent, node end, destroy_unit = function(_, u) u.dead = true rec.destroyed = rec.destroyed + 1 end })
 	local api = {
-		game = { slaves = function() return { [me] = { state = slave } } end, master = function() return master end,
+		game = { in_mission = function() return not rec.ship end, slaves = function() return { [me] = { state = slave } } end, master = function() return master end,
 			state = function() return { world_proxy = { get_world = function() return "world" end } } end },
 		catalog = { text = function(k) return k:upper() end },
 		world = { part_visible = function(_, part, on) rec.parts[part] = on return true end },
@@ -29,7 +29,22 @@ local function setup()
 	return wardrobe, me, slave, master, rec
 end
 
-test("every item shows, owned or not, but one whose model is missing", function()
+test("the ship has no weapon models loaded, so none is offered or spawned there", function()
+	local w, me, _, _, rec = setup()
+	rec.ship = true
+	eq(#w.weapons(), 0)
+	eq(w.hold(me, "w/rifle", true), false)
+	eq(#rec.spawned, 0)
+	eq(#w.list("helmet", me) > 0, true)
+end)
+
+test("the tutorial's scarf is left out: its model is loaded in the tutorial only", function()
+	local w, me = setup()
+	eq(#w.list("cape", me), 1)
+	eq(w.set(me, "cape", 2), false, "nor put on some other way")
+end)
+
+test("every item shows, owned or not", function()
 	local w, me = setup()
 	local list = w.list("helmet", me)
 	eq(#list, 2)

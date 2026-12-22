@@ -25,8 +25,8 @@ local M = {
 
 -- What needs a mission's content, and so stays off on the ship: the lights are beacon flares from the
 -- mission's packages, the skies, the backdrops and the time of day belong to a planet's look, and the
--- dust and cloud shadows are layers of a planet's shading.
-M.MISSION_ONLY = { lights = true, sky = true, backdrop = true, time = true, dust = true, clouds = true }
+-- dust and cloud shadows are layers of a planet's shading. Weapon models are loaded in missions only.
+M.MISSION_ONLY = { lights = true, sky = true, backdrop = true, time = true, dust = true, clouds = true, weapons = true }
 M.SHIP_ONLY_REASON = "Not available on the ship."
 
 -- Whether a part of Photo Mode works where it's open: true, or false and the reason to show.

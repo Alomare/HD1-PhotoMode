@@ -37,7 +37,7 @@ A saved pose can be written to the photo folder as a Lua file, to share or to us
 
 ## Equipment
 
-The Helldiver tab shows any helmet, armor, cape and weapon from the game or from installed mods, owned or not. These changes are only on this screen: other players do not see them, nothing is saved, and the Helldiver's equipment returns when Photo Mode closes.
+The Helldiver tab shows any helmet, armor, cape and weapon from the game or from installed mods, owned or not. These changes are only on this screen: other players do not see them, nothing is saved, and the Helldiver's equipment returns when Photo Mode closes. Weapons can be changed in missions only.
 
 ## Known issues
 

@@ -290,6 +290,12 @@ local function alone_only()
 	return session.alone, "Only with nobody else in the lobby."
 end
 
+local function alone_with_weapons()
+	local ok, why = session.supports("weapons")
+	if not ok then return false, why end
+	return alone_only()
+end
+
 -- Who the Helldiver and Pose tabs work on, once there's more than the player.
 local function subject_row(page)
 	if #poser.order < 2 then return end
@@ -320,12 +326,12 @@ local function slot_row(page, slot)
 end
 
 -- A page with every item of a list, to pick without stepping through them.
-local function list_page(label, list, get, set, help)
+local function list_page(label, list, get, set, help, enabled)
 	return label, function(page)
 		for _, item in ipairs(list()) do
 			page:action(function() return (get() == item.id and "> " or "") .. item.label end, function() set(item.id) end, { help = help })
 		end
-	end, { help = help, enabled = alone_only }
+	end, { help = help, enabled = enabled or alone_only }
 end
 
 local function helldiver_tab(page)
@@ -337,7 +343,7 @@ local function helldiver_tab(page)
 	for _, w in ipairs(wardrobe.weapons()) do weapons[#weapons + 1] = w end
 	page:choice("Weapon in hand", { choices = weapons, get = function() return wardrobe.weapon(unit) end,
 		set = function(v) if not wardrobe.hold(unit, v, helldiver.part_shown("weapon")) then return "Not available here." end end,
-		default = "own", enabled = alone_only, help = "Any weapon in the game, drawn in the right hand in place of the one carried." })
+		default = "own", enabled = alone_with_weapons, help = "Any weapon in the game, drawn in the right hand in place of the one carried." })
 	for _, slot in ipairs(wardrobe.SLOTS) do
 		if slot.id ~= "gender" then
 			page:page(list_page("All " .. ({ helmet = "helmets", body = "armor", cape = "capes" })[slot.id], function() return wardrobe.list(slot.id, unit) end,
@@ -345,7 +351,7 @@ local function helldiver_tab(page)
 		end
 	end
 	page:page(list_page("All weapons", function() return weapons end, function() return wardrobe.weapon(unit) end,
-		function(v) wardrobe.hold(unit, v, helldiver.part_shown("weapon")) end, "Puts it in the Helldiver's right hand."))
+		function(v) wardrobe.hold(unit, v, helldiver.part_shown("weapon")) end, "Puts it in the Helldiver's right hand.", alone_with_weapons))
 	if wardrobe.colors then
 		page:header("Color sets")
 		local sets = wardrobe.color_choices()

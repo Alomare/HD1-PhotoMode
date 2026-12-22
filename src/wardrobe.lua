@@ -30,12 +30,9 @@ local function record(unit)
 	return r
 end
 
-local function there(path)
-	local app = g("Application")
-	if not (app and type(app.can_get) == "function") then return true end
-	local ok, has = pcall(app.can_get, "unit", path)
-	return not ok or has ~= false
-end
+-- Weapon models are loaded in a mission only, and the game stops on a unit that isn't loaded. The engine
+-- can't be asked about one. Helmets, armor and capes are loaded on the ship too, for the armory.
+local function has_weapons() return M.api ~= nil and M.api.game.in_mission() == true end
 
 -- The unit a cosmetic is drawn with.
 local function path_of(slot, entry, gender)
@@ -46,8 +43,8 @@ local function path_of(slot, entry, gender)
 	return side and side.unit_path
 end
 
--- Every item of a slot: { { id = the game's index, label }, ... }. An item whose model isn't loaded is left
--- out: the game stops on a unit it can't find.
+-- Every item of a slot: { { id = the game's index, label }, ... }. An item with no model is left out, and
+-- so is the tutorial's scarf, which is loaded in the tutorial only.
 function M.list(slot, unit)
 	local settings = (g("CustomizationSettings") or {})[slot]
 	local state = unit and state_of(unit)
@@ -56,7 +53,7 @@ function M.list(slot, unit)
 		local path = path_of(slot, entry, state and state.gender)
 		if slot == "gender" then
 			out[#out + 1] = { id = i, label = entry.name == "female" and "Female" or "Male" }
-		elseif not path or there(path) then
+		elseif path and path:sub(1, 9) ~= "tutorial/" then
 			out[#out + 1] = { id = i, label = M.api.catalog.text(entry.name) }
 		end
 	end
@@ -70,7 +67,9 @@ end
 
 function M.set(unit, slot, index)
 	local state = unit and state_of(unit)
-	if not state or type(index) ~= "number" then return false end
+	local known = false
+	for _, item in ipairs(state and M.list(slot, unit) or {}) do known = known or item.id == index end
+	if not known then return false end
 	local r = record(unit)
 	if r.was[slot] == nil then r.was[slot] = state[slot] end
 	r.now[slot] = index
@@ -100,11 +99,12 @@ local function each_support(add)
 	end
 end
 
--- Every weapon the game has: { { id = unit path, label }, ... }, without the ones whose model isn't loaded.
+-- Every weapon the game has: { { id = unit path, label }, ... }. None outside a mission.
 function M.weapons()
 	local out, seen = {}, {}
+	if not has_weapons() then return out end
 	local function add(name, path)
-		if path and not seen[path] and there(path) then
+		if path and not seen[path] then
 			seen[path] = true
 			out[#out + 1] = { id = path, label = M.api.catalog.text(name) }
 		end
@@ -150,7 +150,9 @@ function M.hold(unit, path, shown)
 		return true
 	end
 	local U, world = g("Unit"), world_of()
-	if not (world and there(path)) then return false end
+	local known = false
+	for _, w in ipairs(M.weapons()) do known = known or w.id == path end
+	if not (world and known) then return false end
 	local node = U.has_node(unit, "r_hand_attach") and U.node(unit, "r_hand_attach")
 	if not node then return false end
 	local ok, made = pcall(g("World").spawn_unit, world, path)
