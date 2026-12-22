@@ -2,7 +2,7 @@
 
 New, changed, fixed or removed features, one line each, brief and direct. The section for a release becomes the release notes.
 
-## Next
+## 1.8.0
 
 - New: added a Pose tab for posing the Helldiver by hand, with nobody else in the lobby. Drag the handles on the body to move the hands, feet, elbows, knees, hips, chest, head and cape, and drag the rings or use the sliders to turn a part. It has finger shapes, mirroring, undo (U), saved poses and pose files.
 - New: bots and enemies can be posed too, by clicking them in the picture. Enemies have handles on every joint, and can be moved, turned and resized.
