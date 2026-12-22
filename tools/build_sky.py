@@ -204,31 +204,6 @@ def texture(rgb):
     return bytes(header) + body + bytes(4)
 
 
-def fixed_render_config(data):
-    """The clear pass's render targets, with albedo and normal added: a new string at the end, and the
-    pass pointed at it. Offsets in the config count from its start."""
-    old = b"mask self_illumination light_accumulation\0"
-    new = b"albedo normal mask self_illumination light_accumulation\0"
-    if data.endswith(new):
-        raise SystemExit("the render config is already fixed")
-    at = data.find(old)
-    clear = data.find(b"clear_pass\0")
-    if at < 0 or clear < 0:
-        raise SystemExit("the render config has no clear pass to fix")
-    out = bytearray(data)
-    patched = 0
-    for i in range(0, len(data) - 3, 4):
-        if struct.unpack_from("<I", data, i)[0] == clear:
-            for j in range(i + 4, min(i + 48, len(data) - 3), 4):
-                if struct.unpack_from("<I", data, j)[0] == at:
-                    struct.pack_into("<I", out, j, len(data))
-                    patched += 1
-                    break
-    if patched != 1:
-        raise SystemExit(f"expected one clear pass to fix, found {patched}")
-    return bytes(out) + new
-
-
 def main():
     RES.mkdir(exist_ok=True)
     dome = murmur64(DOME.encode())
@@ -252,8 +227,13 @@ def main():
         (RES / f"backdrop_{name}.unit").write_bytes(replace_u64(unit, dome, murmur64(base.encode())))
         print("backdrop", name)
     render = find(RENDER_BUNDLE, "render_config", int(RENDER_BUNDLE, 16))
-    (RES / "render_config.bin").write_bytes(fixed_render_config(render))
-    print("render config", len(render), "->", len(render) + len(b"albedo normal mask self_illumination light_accumulation\0"))
+    # With the clear past the level fixed, and the split-screen view of Eyes of Liberty, which ships the same
+    # bytes: the tools of Enhanced Visuals, beside this repository, build both.
+    sys.path.insert(0, str(ROOT.parent / "EnhancedVisuals" / "tools"))
+    import split_view
+    data = split_view.build(render, True)
+    (RES / "render_config.bin").write_bytes(data)
+    print("render config", len(render), "->", len(data))
     sheet = Image.new("RGB", (256 * len(previews), 256))
     for i, p in enumerate(previews):
         sheet.paste(p, (256 * i, 0))
