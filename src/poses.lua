@@ -61,7 +61,7 @@ function M.import(folder, name)
 	return pose.decode(text)
 end
 
--- The skeleton at rest: standing straight, arms a little out.
+-- The skeleton at rest, facing ahead: standing straight, arms a little out.
 function M.neutral()
 	local data = pose.new()
 	for _, name in ipairs(pose.NAMES) do
@@ -69,6 +69,10 @@ function M.neutral()
 			data.bones[name] = { r = pose.rest_turn(name), p = (name == "boss" or pose.CAPE[name]) and pose.rest_place(name) or nil }
 		end
 	end
+	-- The skeleton at rest faces the other way than the game's animations: half a turn on the spot.
+	local boss = data.bones.boss
+	boss.r = pose.mul({ 0, 0, 1, 0 }, boss.r)
+	boss.p = { -boss.p[1], -boss.p[2], boss.p[3] }
 	return data
 end
 

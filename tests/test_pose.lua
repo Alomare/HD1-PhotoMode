@@ -128,4 +128,14 @@ test("text that isn't a pose is turned down, and is never run", function()
 	near(data.bones.head.r[4], 1, "made a unit rotation")
 end)
 
+test("the neutral pose faces ahead, as the game's animations do", function()
+	local pose = engine()
+	local data = obsidian.module("src/poses").neutral()
+	-- The skeleton at rest faces the other way: its toes point down the y axis.
+	eq(pose.REST.l_toe.p[2] < pose.REST.l_foot.p[2], true)
+	local turned = pose.mul(pose.model(data.bones).head, pose.inv(pose.REST.head.r))
+	near(pose.rotate(turned, { 0, -1, 0 })[2], 1, "face", 1e-4)
+	near(data.bones.boss.p[2], -pose.REST.boss.p[2], "body's place")
+end)
+
 return T
