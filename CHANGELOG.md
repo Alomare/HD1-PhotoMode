@@ -2,6 +2,10 @@
 
 New, changed, fixed or removed features, one line each, brief and direct. The section for a release becomes the release notes.
 
+## 1.8.2
+
+- Changed: Liveries now come from Freedom Reloaded, the new name of Helldivers Expanded.
+
 ## 1.8.1
 
 - Changed: Photo Mode now works with the split screen of Eyes of Liberty.

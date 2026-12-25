@@ -1,5 +1,5 @@
 -- What a Helldiver wears and holds for a picture: any helmet, armor, cape and body the game or a mod has,
--- owned or not, any weapon in the hands, and the liveries of Helldivers Expanded where that is
+-- owned or not, any weapon in the hands, and the liveries of Freedom Reloaded where that is
 -- installed. On this machine only, and all of it goes back when Photo Mode closes.
 --
 -- The game draws a Helldiver from this machine's own copy of the look (the customization component's slave
@@ -11,7 +11,7 @@ local M = { api = nil, colors = nil, worn = {} }
 M.SLOTS = {
 	{ id = "helmet", label = "Helmet" }, { id = "body", label = "Armor" }, { id = "cape", label = "Cape" }, { id = "gender", label = "Body type" },
 }
--- The parts a livery goes on, by Helldivers Expanded' names for them.
+-- The parts a livery goes on, by the names Freedom Reloaded has for them.
 M.PAINTED = { { id = "helmet", label = "Helmet colors" }, { id = "armor", label = "Armor colors" }, { id = "cape", label = "Cape colors" }, { id = "primary", label = "Weapon colors" } }
 
 local function g(name) return rawget(_G, name) end
@@ -166,7 +166,7 @@ end
 
 -- ---- liveries -----------------------------------------------------------------------------------------
 
--- Liveries come from Helldivers Expanded (alomare.helldiversexpanded), through three of its exports:
+-- Liveries come from Freedom Reloaded (alomare.freedomreloaded), through three of its exports:
 --   liveries.list()                          { { id, name, ... }, ... }
 --   liveries.preview(unit, look)             a Helldiver's colors on this machine only, nothing saved or
 --     sent: look = { helmet = "<id>", armor = false, ... }. false is the item's own colors, a slot left out
@@ -174,7 +174,7 @@ end
 --   liveries.preview_item(item, unit, slot)  optional: a unit linked to a Helldiver, painted as that slot.
 function M.find_colors()
 	M.colors = nil
-	local ok, lib = pcall(obsidian.import, "alomare.helldiversexpanded")
+	local ok, lib = pcall(obsidian.import, "alomare.freedomreloaded")
 	local sets = ok and type(lib) == "table" and lib.liveries
 	if type(sets) == "table" and type(sets.list) == "function" and type(sets.preview) == "function" then M.colors = sets end
 	return M.colors ~= nil
